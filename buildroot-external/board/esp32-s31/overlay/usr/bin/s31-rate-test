@@ -1,0 +1,46 @@
+#!/bin/sh
+# Run from the serial console. An unreachable rate may disconnect SSH.
+set -eu
+export LC_ALL=C
+host=${1:-1.1.1.1}
+case "$host" in ''|*[!0-9.]*|*..*) echo "Use a reachable IPv4 address"; exit 2;; esac
+set -- /sys/module/*/parameters/legacy_mbps
+[ "$#" = 1 ] && [ -w "$1" ] || { echo "Need patch 4 and root"; exit 1; }
+p=${1%/*}
+restore() {
+    echo 6 > "$p/legacy_mbps" && echo Y > "$p/data_6m" && echo "Restored 6 Mbps" || echo "Check the radio settings or reboot" >&2
+}
+trap restore 0
+trap 'exit 130' INT TERM HUP
+[ "$(cat "$p/data_6m")" = Y ] || echo Y > "$p/data_6m"
+stats() {
+    iw dev wlan0 station dump | awk '
+        /tx retries:/ {r=$3}
+        /tx failed:/ {f=$3}
+        /tx bitrate:/ {b=$3}
+        END {print r+0,f+0,b+0}'
+}
+trial() {
+    echo "$1" > "$p/legacy_mbps" || return 1
+    [ "$(cat "$p/legacy_mbps")" = "$1" ] || return 1
+    sleep 1
+    before=$(cat "$p/legacy_submitted")
+    a=$(stats)
+    echo "Requested $1 Mbps to $host"
+    ok=0
+    ping -I wlan0 -c 6 -W 2 -s 512 "$host" || ok=$?
+    b=$(stats)
+    after=$(cat "$p/legacy_submitted")
+    awk -v a="$a" -v b="$b" -v n="$((after-before))" 'BEGIN {
+        split(a,x); split(b,y)
+        printf "Observed TX %g Mbps | submissions %+d | retries %+d | failed %+d\n", y[3],n,y[1]-x[1],y[2]-x[2]
+    }'
+    [ "$after" -gt "$before" ] || { echo "No new forced submissions, stopping"; return 1; }
+    return "$ok"
+}
+trial 6 || { echo "Baseline failed. Check Wi-Fi, IP, route and target"; exit 1; }
+for r in 9 12 18 24 36 48 54; do
+    trial "$r" || { echo "Stopping at $r Mbps"; break; }
+done
+echo "Recheck baseline"
+trial 6
