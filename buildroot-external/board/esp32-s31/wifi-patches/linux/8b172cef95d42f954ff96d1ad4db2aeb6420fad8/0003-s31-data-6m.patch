@@ -1,0 +1,70 @@
+Subject: [TEST 3] esp32s31: compare legacy 6 Mbps with stock data TX rates
+
+Target GrieferPig/linux-esp32-s31 at 8b172cef95d42f954ff96d1ad4db2aeb6420fad8
+after s31-eapol-basic.patch and s31-no-tx-ampdu.patch, in that order.
+The data_6m switch defaults to Y. Set N for the prior two-patch policy.
+Only the transmit rate selection for non-EAPOL data payloads changes.
+The counter measures submissions accepted by the driver, not delivery.
+No packet contents are recorded. This temporary experiment caps TX speed.
+
+--- a/drivers/net/wireless/espressif/esp32s31_softmac.c
++++ b/drivers/net/wireless/espressif/esp32s31_softmac.c
+@@ -57,6 +57,14 @@
+ static const bool sm_tx_amsdu = true;
+ static const unsigned int sm_tx_ampdu = 0;
+ 
++/* Compare legacy 6 Mb/s with the original data policy on the same link. */
++static bool sm_data_6m = true;
++module_param_named(data_6m, sm_data_6m, bool, 0600);
++MODULE_PARM_DESC(data_6m, "Send non-EAPOL data at legacy 6 Mb/s with TX A-MPDU disabled");
++static unsigned int sm_data_6m_submitted;
++module_param_named(data_6m_submitted, sm_data_6m_submitted, uint, 0400);
++MODULE_PARM_DESC(data_6m_submitted, "Accepted 6 Mb/s test submissions, independent of ACK");
++
+ /* Allow the next aggregate to be prepared while one is outstanding.
+  * The source ring, native allocator and per-pass batch retain their own
+  * backpressure; this window uses the existing pending/flight tables. */
+@@ -627,7 +635,7 @@
+ 		u32 cookie;
+ 		struct s31_softmac_tx_header header = { 0 };
+ 		s8 rate;
+-		bool basic_eapol;
++		bool basic_eapol, force_6m;
+ 
+ 		spin_lock_irqsave(&sm->lock, flags);
+ 		/* A wake callback already owns the final flush. Neither NAPI nor
+@@ -665,8 +673,13 @@
+ 
+ 		/* RX may be HT/HE aggregated. Initial QoS TX remains unaggregated
+ 		 * legacy OFDM; never interpret an MCS index as a legacy rate index. */
+-		if (!basic_eapol &&
+-		    ieee80211_is_data(((struct ieee80211_hdr *)skb->data)->frame_control))
++		force_6m = !sm_tx_ampdu && READ_ONCE(sm_data_6m) &&
++			   skb->protocol != cpu_to_be16(ETH_P_PAE) &&
++			   ieee80211_is_data_present(((struct ieee80211_hdr *)skb->data)->frame_control);
++		if (force_6m)
++			rate = 4; /* sm->rates[4] is 60 in units of 100 kb/s. */
++		else if (!basic_eapol &&
++			 ieee80211_is_data(((struct ieee80211_hdr *)skb->data)->frame_control))
+ 			rate = clamp_t(unsigned int, READ_ONCE(sm_data_tx_rate), 4, 11);
+ 		if (rate < 0 || rate >= ARRAY_SIZE(sm->rates)) {
+ 			sm_tx_retire_locked(sm);
+@@ -687,7 +700,8 @@
+ 		header.cookie = cookie;
+ 		header.epoch = sm->epoch;
+ 		header.rate_index = rate;
+-		if (!basic_eapol && READ_ONCE(sm->associated) && READ_ONCE(sm->tx_ht_peer) &&
++		if (!basic_eapol && !force_6m &&
++		    READ_ONCE(sm->associated) && READ_ONCE(sm->tx_ht_peer) &&
+ 		    ieee80211_is_data(((struct ieee80211_hdr *)skb->data)->frame_control) &&
+ 		    !is_multicast_ether_addr(((struct ieee80211_hdr *)skb->data)->addr1)) {
+ 			header.reserved[0] = 1;
+@@ -704,6 +718,8 @@
+ 		ret = esp32s31_radio_softmac_send_skb(&header, skb);
+ 		if (!ret) published = true;
+ 		/* Count driver submissions only. No frame contents or keys are logged. */
++		if (!ret && force_6m)
++			WRITE_ONCE(sm_data_6m_submitted, READ_ONCE(sm_data_6m_submitted) + 1);
+ 		if (!ret && basic_eapol)
+ 			WRITE_ONCE(sm_eapol_submitted, READ_ONCE(sm_eapol_submitted) + 1);
+ 

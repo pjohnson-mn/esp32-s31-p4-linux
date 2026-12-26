@@ -1,5 +1,5 @@
 BR2_REPRODUCIBLE=y
-BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_ESP32_S31_PATH)/board/esp32-common/patches"
+BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_ESP32_S31_PATH)/board/esp32-common/patches $(BR2_EXTERNAL_ESP32_S31_PATH)/board/esp32-s31/wifi-patches"
 BR2_riscv=y
 BR2_riscv_custom=y
 BR2_RISCV_ISA_RVM=y
