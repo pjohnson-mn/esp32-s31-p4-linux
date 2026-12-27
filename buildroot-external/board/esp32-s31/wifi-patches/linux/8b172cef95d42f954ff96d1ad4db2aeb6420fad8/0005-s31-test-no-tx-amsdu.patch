@@ -1,0 +1,18 @@
+Subject: [TEST 5] esp32s31: isolate TX A-MSDU during TCP uploads
+
+Diagnostic experiment on 8b172cef95d42f954ff96d1ad4db2aeb6420fad8.
+Apply after the four S31 TX test patches. Request no TX A-MSDU while
+leaving TX A-MPDU off and preserving both EAPOL and data rate controls.
+Compare identical 512 KiB uploads at 6 and 9 Mb/s with both MTUs.
+No change to RX, transport timeouts, or the firmware ABI.
+
+--- a/drivers/net/wireless/espressif/esp32s31_softmac.c
++++ b/drivers/net/wireless/espressif/esp32s31_softmac.c
+@@ -55,6 +55,6 @@
+ static const unsigned int sm_data_tx_rate = 11;
+ static const int sm_data_tx_mcs = 9;
+-static const bool sm_tx_amsdu = true;
++static const bool sm_tx_amsdu = false;
+ static const unsigned int sm_tx_ampdu = 0;
+ 
+ /* Preserve the existing data_6m control as the legacy mode switch. */
