@@ -1,0 +1,112 @@
+#!/bin/sh
+# Start only after local enrollment. Keep board-specific credentials off the image.
+set -eu
+umask 077
+store=/persist/etc/s31-ssh
+auth=$store/authorized_keys
+host=$store/host_ed25519
+pid=/run/s31-dropbear.pid
+running() {
+    [ -s "$pid" ] || return 1
+    read -r n < "$pid" || return 1
+    case "$n" in ''|*[!0-9]*) return 1;; esac
+    [ -r "/proc/$n/comm" ] && [ "$(cat "/proc/$n/comm")" = dropbear ]
+}
+mounted() {
+    mountpoint -q /persist || { echo 'Missing /persist mount' >&2; return 1; }
+}
+local_setup() {
+    case "$(tty)" in /dev/ttyS*|/dev/ttyGS*|/dev/tty[0-9]*|/dev/console) ;;
+        *) echo 'Use the local serial console.'; exit 1;; esac
+    mounted
+    mkdir -p "$store"
+    chmod 700 "$store"
+}
+valid_hash() {
+    [ "$(wc -l < "$1")" -eq 1 ] && grep -Eq '^\$6\$[./0-9A-Za-z]{1,16}\$[./0-9A-Za-z]{86}$' "$1"
+}
+password() {
+    local_setup
+    echo 'Set a unique root password for SSH and local login.'
+    printf 'New password: '
+    IFS= read -r -s first
+    printf '\nRepeat password: '
+    IFS= read -r -s second
+    echo
+    [ "$first" = "$second" ] && [ -n "$first" ] ||
+        { echo 'Empty or mismatched password. Unchanged.'; exit 1; }
+    salt=$(hexdump -n 8 -e '8/1 "%02x"' /dev/urandom)
+    [ "${#salt}" = 16 ] || exit 1
+    printf '%s\n' "$first" | mkpasswd -m sha512 -P 0 -S "$salt" > "$store/hash.new"
+    unset first second
+    valid_hash "$store/hash.new" || { rm -f "$store/hash.new"; echo 'Unsupported hash format'; exit 1; }
+    chmod 600 "$store/hash.new"
+    mv "$store/hash.new" "$store/hash"
+    rm -f "$store/off"
+    sync
+    echo 'Saved. Run reboot on serial to activate the new password.'
+}
+# Keep the rest of the current image's accounts. Never write to SquashFS.
+load_shadow() {
+    valid_hash "$store/hash" || { echo 'Invalid saved hash. SSH disabled.'; exit 1; }
+    if [ -e /run/s31-shadow.active ]; then
+        awk -F: 'NR==1 {h=$0; next} $1=="root" && $2==h {ok=1} END {exit !ok}' "$store/hash" /etc/shadow ||
+            { echo 'Reboot to activate the changed password.'; exit 1; }
+        return
+    fi
+    grep -q '^root:x:' /etc/passwd || { echo 'Expected shadow passwords'; exit 1; }
+    awk -F: 'BEGIN {OFS=":"} NR==1 {h=$0; next} $1=="root" {$2=h; found++} {print}
+      END {exit found!=1}' "$store/hash" /etc/shadow > /run/s31-shadow
+    chmod 600 /run/s31-shadow
+    mount -o bind /run/s31-shadow /etc/shadow
+    : > /run/s31-shadow.active
+}
+start() {
+    mounted
+    set -- -s
+    if [ -s "$store/hash" ]; then load_shadow; set --; fi
+    [ ! -e "$store/off" ] || return 0
+    [ -s "$auth" ] || [ -s "$store/hash" ] || return 0
+    if [ -s "$auth" ]; then
+        [ "$(readlink /root/.ssh/authorized_keys)" = "$auth" ] ||
+            { echo 'SSH disabled. Unexpected root key path.' >&2; return 1; }
+    fi
+    running && return 0
+    if [ ! -s "$host" ]; then
+        rm -f "$host.new"
+        dropbearkey -t ed25519 -f "$host.new" >/dev/null
+        chmod 600 "$host.new"
+        mv "$host.new" "$host"
+        sync
+    fi
+    /usr/sbin/dropbear "$@" -j -k -r "$host" -P "$pid"
+}
+stop() {
+    if running; then kill "$n"; fi
+}
+case "${1:-}" in
+    start) start ;;
+    stop) stop ;;
+    password) password ;;
+    key)
+        local_setup
+        echo 'Paste one ssh-ed25519 PUBLIC key line and press Enter'
+        read -r kind key comment
+        [ "$kind" = ssh-ed25519 ] && [ "${#key}" -eq 68 ] &&
+            echo "$key" | grep -Eq '^AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]+$' ||
+            { echo 'Invalid Ed25519 public key format'; exit 1; }
+        printf '%s %s\n' "$kind" "$key" > "$auth.new"
+        chmod 600 "$auth.new"
+        mv "$auth.new" "$auth"
+        rm -f "$store/off"
+        sync
+        start
+        dropbearkey -y -f "$host"
+        ;;
+    disable) local_setup; : > "$store/off"; sync; stop ;;
+    enable) local_setup; rm -f "$store/off"; sync; start ;;
+    status)
+        if running; then echo 'SSH running'; else echo 'SSH stopped'; fi
+        if [ -s "$host" ]; then dropbearkey -y -f "$host"; fi ;;
+    *) echo 'Usage: s31-ssh password|key|enable|disable|status|start|stop'; exit 2 ;;
+esac

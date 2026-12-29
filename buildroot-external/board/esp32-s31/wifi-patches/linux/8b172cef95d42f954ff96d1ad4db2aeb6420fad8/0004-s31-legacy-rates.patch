@@ -2,7 +2,7 @@ Subject: [TEST 4] esp32s31: select the forced OFDM rate at runtime
 
 For kernel 8b172cef95d42f954ff96d1ad4db2aeb6420fad8 following patches 1-3.
 Keep the defaults and separate EAPOL policy. data_6m=Y enables legacy_mbps,
-default 6. N selects the prior driver data policy. legacy_submitted counts
+default 12. N selects the prior driver data policy. legacy_submitted counts
 all forced OFDM submissions. data_6m_submitted counts only the 6 Mb/s subset.
 These counters indicate successful submission, not radio acknowledgement.
 No firmware ABI change.
@@ -22,7 +22,7 @@ No firmware ABI change.
  module_param_named(data_6m_submitted, sm_data_6m_submitted, uint, 0400);
  MODULE_PARM_DESC(data_6m_submitted, "Accepted 6 Mb/s test submissions, independent of ACK");
 +
-+static unsigned int sm_legacy_mbps = 6;
++static unsigned int sm_legacy_mbps = 12;
 +static unsigned int sm_legacy_submitted;
 +module_param_named(legacy_submitted, sm_legacy_submitted, uint, 0400);
 +MODULE_PARM_DESC(legacy_submitted, "Accepted forced OFDM submissions at all test rates");

@@ -119,10 +119,22 @@ def finalize(output, board):
     images = output / "images"
     kernel = Path(os.environ["S31_LINUX_DIR"])
     payload = Path(os.environ["S31_FIRMWARE_DIR"])
+    n32 = os.environ.get("S31_N32R32", "0")
+    if n32 not in ("0", "1"):
+        raise ValueError("S31_N32R32 must be 0 or 1")
+    if n32 == "1":
+        if board not in (None, "waveshare-zero"):
+            raise ValueError("N32R32 profile requires waveshare-zero")
+        board = "waveshare-zero"
     boards = (board,) if board else BOARDS
     extents = build_split_radio(images, kernel, payload, os.environ["S31_CROSS_COMPILE"])
     patch_board_dtbs(images, boards, extents)
-    board_artifacts = assemble_flash(boards)
+    if n32 == "1":
+        sys.dont_write_bytecode = True
+        from s31_n32 import package
+        board_artifacts = package(images, extents)
+    else:
+        board_artifacts = assemble_flash(boards)
     with (images / "SHA256SUMS").open("w") as checksums:
         subprocess.run(["sha256sum", *ARTIFACTS, *board_artifacts], cwd=images,
                        stdout=checksums, check=True)

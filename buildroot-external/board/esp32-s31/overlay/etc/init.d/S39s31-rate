@@ -1,0 +1,26 @@
+#!/bin/sh
+set -eu
+file=/persist/etc/s31-data-rate
+case "${1:-}" in
+    stop) exit 0 ;;
+    start)
+        rate=12
+        if [ -r "$file" ]; then read -r rate < "$file" || rate=6; fi
+        case "$rate" in 6|12) ;; *) rate=6;; esac ;;
+    6|12) mountpoint -q /persist || exit 1; rate=$1 ;;
+    *) echo 'Usage: s31-rate 6|12'; exit 2 ;;
+esac
+set -- "$1" /sys/module/*/parameters/legacy_mbps
+if [ "$#" != 2 ] || [ ! -w "$2" ]; then
+    echo 'No unique writable legacy_mbps. Leaving radio alone.'
+    [ "$1" = start ] && exit 0
+    exit 1
+fi
+echo "$rate" > "$2"
+[ "$(cat "$2")" = "$rate" ]
+if [ "$1" != start ]; then
+    umask 077
+    echo "$rate" > "$file.new"
+    mv "$file.new" "$file"
+    echo "Saved $rate Mbps"
+fi

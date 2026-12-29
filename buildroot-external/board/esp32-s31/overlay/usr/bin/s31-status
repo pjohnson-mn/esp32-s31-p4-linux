@@ -1,0 +1,16 @@
+#!/bin/sh
+echo 'S31 daily'
+cat /proc/uptime
+ip -4 addr show wlan0
+ip route
+wpa_cli -i wlan0 status | grep -E '^(wpa_state|freq|ip_address)='
+iw dev wlan0 link | grep -E 'signal:|tx bitrate:|Not connected'
+for k in data_6m legacy_mbps tx_amsdu_advertised; do
+    for f in /sys/module/*/parameters/"$k"; do
+        if [ -r "$f" ]; then echo "$k=$(cat "$f")"; fi
+    done
+done
+if [ -s /run/s31-dropbear.pid ]; then echo 'SSH PID file present. See s31-ssh status.'; fi
+df -h /persist /tmp
+cat /proc/mtd
+free -h

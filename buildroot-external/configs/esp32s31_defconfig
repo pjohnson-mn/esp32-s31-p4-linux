@@ -26,7 +26,7 @@ BR2_INIT_BUSYBOX=y
 BR2_TARGET_GENERIC_GETTY=y
 BR2_TARGET_GENERIC_GETTY_PORT="ttyS0"
 BR2_TARGET_GENERIC_GETTY_BAUDRATE_115200=y
-BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_ESP32_S31_PATH)/board/esp32-common/busybox.fragment"
+BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_ESP32_S31_PATH)/board/esp32-common/busybox.fragment $(BR2_EXTERNAL_ESP32_S31_PATH)/board/esp32-s31/daily-busybox.fragment"
 BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
 BR2_ROOTFS_DEVICE_TABLE="system/device_table.txt $(BR2_EXTERNAL_ESP32_S31_PATH)/board/esp32-s31/permissions.txt"
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_ESP32_S31_PATH)/board/esp32-common/overlay $(BR2_EXTERNAL_ESP32_S31_PATH)/board/esp32-s31/overlay"
@@ -64,7 +64,7 @@ BR2_PACKAGE_ALSA_LIB_CTL_PLUGINS="ext"
 # BR2_PACKAGE_ALSA_LIB_OLD_SYMBOLS is not set
 # BR2_PACKAGE_ALSA_LIB_TOPOLOGY is not set
 BR2_PACKAGE_CAN_UTILS=y
-# BR2_PACKAGE_DROPBEAR is not set
+BR2_PACKAGE_DROPBEAR=y
 # BR2_PACKAGE_IPROUTE2 is not set
 BR2_PACKAGE_IW=y
 # BR2_PACKAGE_MEMTESTER is not set
@@ -105,3 +105,15 @@ BR2_PACKAGE_S31_FIRMWARE_ARCHIVE="https://github.com/GrieferPig/esp32-s31-linux-
 BR2_PACKAGE_S31_FIRMWARE_SHA256="c0b97355b8b51a5cb3ad37de65f585de9b864dad6df6fcaa74cf5abcb89214d4"
 BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_ESP32_S31_PATH)/board/esp32-s31/post-image.sh"
 BR2_LINUX_KERNEL_INTREE_DTSO_NAMES="espressif/esp32s31-overlay-analog espressif/esp32s31-overlay-bitscrambler espressif/esp32s31-overlay-ds espressif/esp32s31-overlay-ecdsa espressif/esp32s31-overlay-etm espressif/esp32s31-overlay-gdma espressif/esp32s31-overlay-gmac espressif/esp32s31-overlay-gpspi2 espressif/esp32s31-overlay-gpspi2-target espressif/esp32s31-overlay-gpspi3 espressif/esp32s31-overlay-gpspi3-target espressif/esp32s31-overlay-i2c0 espressif/esp32s31-overlay-i2c1 espressif/esp32s31-overlay-i2s0 espressif/esp32s31-overlay-i2s1 espressif/esp32s31-overlay-i80-ili9341 espressif/esp32s31-overlay-lp espressif/esp32s31-overlay-parlio espressif/esp32s31-overlay-pwm-counter espressif/esp32s31-overlay-radio-bluetooth espressif/esp32s31-overlay-radio-combo espressif/esp32s31-overlay-radio-wifi espressif/esp32s31-overlay-sdmmc-dual espressif/esp32s31-overlay-sdmmc-uhs espressif/esp32s31-overlay-sdmmc0 espressif/esp32s31-overlay-sdmmc1 espressif/esp32s31-overlay-timers espressif/esp32s31-overlay-twai0 espressif/esp32s31-overlay-twai1 espressif/esp32s31-overlay-uart1 espressif/esp32s31-overlay-uart1-dma espressif/esp32s31-overlay-uart2 espressif/esp32s31-overlay-uart3 espressif/esp32s31-overlay-uart3-dma espressif/esp32s31-overlay-usb-device espressif/esp32s31-overlay-watchdogs espressif/esp32s31-overlay-wpan"
+BR2_PACKAGE_LIBCURL_NONE=n
+BR2_PACKAGE_BUSYBOX=y
+BR2_PACKAGE_DROPBEAR_SMALL=y
+BR2_PACKAGE_NANO=y
+BR2_PACKAGE_HTOP=y
+BR2_PACKAGE_IPERF3=y
+BR2_PACKAGE_LIBCURL=y
+BR2_PACKAGE_LIBCURL_CURL=y
+BR2_PACKAGE_CA_CERTIFICATES=y
+BR2_PACKAGE_OPENSSL=y
+BR2_PACKAGE_LIBCURL_OPENSSL=y
+BR2_PACKAGE_DROPBEAR_DISABLE_REVERSEDNS=y
