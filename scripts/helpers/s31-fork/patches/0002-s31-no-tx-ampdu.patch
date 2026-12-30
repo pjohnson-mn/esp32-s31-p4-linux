@@ -1,0 +1,18 @@
+Subject: [TEST] esp32s31: disable TX A-MPDU for Block Ack timeout isolation
+
+For GrieferPig/linux-esp32-s31 at 8b172cef95d42f954ff96d1ad4db2aeb6420fad8.
+Apply after s31-eapol-basic.patch. Leave the EAPOL rate policy, RX
+aggregation, TX A-MSDU, timeouts and hardware recovery unchanged.
+This is a diagnostic workaround. TX throughput may decrease.
+
+--- a/drivers/net/wireless/espressif/esp32s31_softmac.c
++++ b/drivers/net/wireless/espressif/esp32s31_softmac.c
+@@ -55,7 +55,7 @@
+ static const unsigned int sm_data_tx_rate = 11;
+ static const int sm_data_tx_mcs = 9;
+ static const bool sm_tx_amsdu = true;
+-static const unsigned int sm_tx_ampdu = 16;
++static const unsigned int sm_tx_ampdu = 0;
+ 
+ /* Allow the next aggregate to be prepared while one is outstanding.
+  * The source ring, native allocator and per-pass batch retain their own

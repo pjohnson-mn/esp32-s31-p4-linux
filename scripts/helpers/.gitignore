@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.log
+*.bin
+.env
+.env.*
+dist/
+host-test/
+S31-private-backups/
+s31-hardware-*.json
+s31-layout-*.zip
+s31-[0-9]*.json
+apps.png
+hardware.png

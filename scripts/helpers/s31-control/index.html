@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>S31 • Control Center</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#0a1016;--panel:#111a23;--line:#23313e;--txt:#edf3fa;--sub:#98aabd;--mint:#4be1b2;--lilac:#ad9cff;--sky:#64b8ff;--amber:#ffbd72;--mono:ui-monospace,Consolas,"Liberation Mono",monospace}
+body{margin:0;color:var(--txt);background:var(--bg);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}button,select{background:#14202b;color:inherit;border:1px solid #2b3a49;border-radius:8px;font:inherit;font-size:13px;font-weight:500;height:36px;padding:0 13px;cursor:pointer}
+button:hover,select:hover{background:#1b2e3c}button:disabled{opacity:.5;cursor:default}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--mint)}
+header{background:#0d151e;border-bottom:1px solid var(--line)}
+.wrap{width:min(1260px,93%);margin:auto}
+.row,nav,.controls,.brand,.legend,.metric,.spread,.status{display:flex;align-items:center;gap:10px}
+.spread{justify-content:space-between}.top{height:68px}.brand{font-size:21px;font-weight:720;letter-spacing:-.8px;white-space:nowrap}
+.brand svg{width:33px;color:var(--mint)}.brand span{font-weight:450;color:#9caec1;font-size:17px;letter-spacing:-.4px}
+nav{height:100%;margin-left:36px;gap:25px}nav button{height:100%;background:none!important;padding:0 2px;border:0;border-radius:0;border-bottom:2px solid transparent;color:var(--sub);font-size:14px}
+nav button[aria-pressed=true]{color:var(--mint);border-color:var(--mint)}
+.status,.small,.mono,.stamp,time,.flag{font:12px var(--mono);color:var(--sub)}
+.status{color:var(--mint);gap:8px;text-transform:uppercase;font-weight:bold;letter-spacing:1px}
+.status:before,.dot{content:"";display:inline-block;height:7px;width:7px;background:currentColor;border-radius:50%}
+.status:before{box-shadow:0 0 0 4px #45e9b311}.warn{color:var(--amber)!important}
+.intro{margin:27px 0 22px}.eyebrow{color:var(--mint);font:600 11px var(--mono);text-transform:uppercase;letter-spacing:1.6px}
+h1,h2,p,h3{margin:0}h1{font-size:30px;letter-spacing:-1px;line-height:1.25;margin-bottom:5px}h2{font-size:16px;letter-spacing:-.25px;font-weight:600}
+#identity{color:var(--sub);font-size:13px;overflow-wrap:anywhere}
+.controls{gap:7px}.controls button{display:flex;align-items:center;justify-content:center;gap:7px}.controls svg{width:15px;height:15px}
+.grid{display:grid;gap:15px;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:15px}
+.card{min-width:0;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:19px 21px}
+.metric{gap:8px;color:#bbcad9;font-size:13px;font-weight:500}
+.icon{height:17px;width:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.metric svg{color:var(--accent)}
+.value{font-size:32px;font-weight:600;letter-spacing:-1.3px;margin:10px 0 5px;line-height:1.25;white-space:nowrap}.tile:last-child .value{font-size:clamp(20px,2.1vw,30px)}.value small{font-size:16px;color:var(--sub);font-weight:400;letter-spacing:0;margin-left:5px}
+.desc{font-size:12px;color:var(--sub)}.tile{position:relative;overflow:hidden}.tile .mini{position:absolute;bottom:16px;right:15px;width:26%;height:34px;pointer-events:none}
+.half{grid-column:span 2}.chart{display:block;width:100%;height:205px;margin-top:12px;overflow:visible;touch-action:pan-y}
+.plot{position:relative}.legend{margin-top:15px;gap:20px;color:var(--sub);font-size:12px;flex-wrap:wrap}
+.legend b{margin-left:4px;color:var(--txt);font:13px var(--mono)}
+.dot{margin-right:6px;vertical-align:1px}
+.tip{position:absolute;pointer-events:none;padding:9px 12px;border:1px solid #364757;border-radius:7px;background:#081018f7;font:12px/1.8 var(--mono);white-space:pre;top:4px;box-shadow:0 5px 14px #0005}
+.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+dl{margin:12px 0 0}dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px solid #1f2b36;font-size:13px}
+dl>div:last-child{border:none;padding-bottom:0}dt{color:var(--sub)}dd{margin:0;text-align:right;font:13px/1.4 var(--mono);overflow-wrap:anywhere}
+.tag{color:var(--mint);background:#4be1b210;border-radius:5px;padding:4px 7px;font:11px var(--mono)}
+.disk{margin-top:19px}.disk .spread{font:13px var(--mono)}.rail{height:7px;overflow:hidden;border-radius:5px;background:#22313e;margin:10px 0 6px}.rail div{height:100%;border-radius:5px;transition:width .3s}
+#notice{padding:10px 14px;background:#281f17;color:var(--amber);border:1px solid #674526;border-radius:9px;margin-bottom:16px}
+footer{padding:4px 0 26px;flex-wrap:wrap}footer,.notes{font-size:12px;color:var(--sub)}
+#inspect .card{margin-bottom:0}summary{cursor:pointer}pre{overflow:auto;font:12px/1.6 var(--mono);max-height:450px}.notes{margin:14px 0}
+a{color:var(--mint)}.livebar{gap:19px}
+@media(max-width:1020px){.tile .mini{display:none}.card{padding:16px}.value{font-size:27px}.three{grid-template-columns:repeat(2,minmax(0,1fr))}.three>.card:last-child{grid-column:span 2}.intro{flex-wrap:wrap}.stamp{display:none}}
+@media(max-width:760px){.wrap{width:94%}.grid{gap:10px;margin-bottom:10px;grid-template-columns:repeat(2,minmax(0,1fr))}.half,.three>.card,#inspect .card{grid-column:1/-1}.top{height:56px}nav{margin-left:12px;gap:13px}nav button{font-size:13px}.brand span{display:none}.intro{margin:19px 0 15px;gap:15px}.controls{width:100%}h1{font-size:24px}.card{padding:14px}.value{font-size:25px}.value small{font-size:13px}.chart{height:174px}.legend{gap:11px}.metric{font-size:12px}.small{font-size:11px}.brand{font-size:18px}.brand svg{width:25px}.status{font-size:10px}.status:before{width:6px;height:6px}.desc{font-size:11px}h2{font-size:15px}.controls button,.controls select{padding:0 10px}.legend b{font-size:12px}}
+nav{gap:18px;margin-left:22px}.top>.row:first-child{min-width:0}.top{gap:14px}
+.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.toolbar{margin-bottom:16px;flex-wrap:wrap;gap:12px}
+.primary{background:var(--mint);color:#06271e;border:0;font-weight:650}.primary:hover{background:#81efcf}
+.danger{color:#ffafa6}input,textarea{background:var(--bg);border:1px solid #324356;border-radius:8px;font:13px var(--mono);padding:10px;color:var(--txt);max-width:100%}
+input[type=checkbox]{accent-color:var(--mint)}.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:12px 10px}th{color:var(--sub);font-size:12px;font-weight:500}
+tr:last-child td{border:0}td:first-child{padding-left:0;font:13px var(--mono)}td button{height:30px;margin-right:6px}
+tr:hover{background:#15222c}.info{margin:5px 0 12px;color:var(--sub);font-size:13px}
+#message{padding:10px 15px;background:#142a2a;color:var(--mint);border-radius:8px;margin-bottom:14px;overflow-wrap:anywhere}
+section.card{margin-bottom:15px}.log{min-height:220px;margin-bottom:0;padding:14px;background:var(--bg);border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere;color:#d6eae6}
+#codebox{position:relative;height:clamp(260px,48vh,650px);margin:14px 0;overflow:hidden;background:#091219;border:1px solid #304253;border-radius:9px}
+#src,#paint{position:absolute;inset:0;margin:0;font:14px/1.65 var(--mono);tab-size:4;white-space:pre;overflow:auto;border:0;padding:14px;width:100%;height:100%;max-height:none}
+#paint{pointer-events:none;color:#d9e6ef}#src{resize:none;background:transparent;color:transparent;caret-color:white}#src::selection{background:#64b8ff55}
+.kw{color:var(--lilac)}.str{color:var(--mint)}.comment{color:var(--sub)}.num{color:var(--amber)}
+#inventory td{white-space:normal;overflow-wrap:anywhere;vertical-align:top}#inventory td:first-child{width:15%}#inventory td:nth-child(2){width:24%}
+@media(max-width:1250px){.stamp{display:none}.brand span{display:none}}
+@media(max-width:970px){.top{height:98px;position:relative;align-items:flex-start;padding-top:11px}.top>.row:first-child{height:32px!important}.brand span{display:inline}.livebar{height:32px}nav{position:absolute;bottom:0;left:0;margin:0;height:44px;width:100%;overflow:auto}.toolbar{align-items:flex-start}}
+</style>
+</head>
+<body>
+<header><div class="wrap spread top">
+<div class="row" style="height:100%"><div class="brand">
+<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="24" height="24" rx="6"/><path d="M12 2v4m6-4v4m6-4v4M12 30v4m6-4v4m6-4v4M2 12h4m-4 6h4m-4 6h4M30 12h4m-4 6h4m-4 6h4M10 19h4l3-7 3 12 2-5h4"/></svg>
+S31 <span>Control Center</span></div>
+<nav aria-label="Dashboard views"><button id="overviewBtn" aria-pressed="true">Overview</button><button id="inspectBtn" aria-pressed="false">Diagnostics</button><button id="appsBtn" aria-pressed="false">Applications</button><button id="filesBtn" aria-pressed="false">Files</button><button id="processesBtn" aria-pressed="false">Processes</button><button id="logsBtn" aria-pressed="false">Logs</button><button id="hardwareBtn" aria-pressed="false">Hardware</button></nav></div>
+<div class="row livebar"><span class="stamp" id="updated">Waiting for board</span><div role="status" class="status" id="status">Starting</div></div></div></header>
+<main class="wrap">
+<div class="spread intro">
+<div><h1 id="hostname">ESP32-S31</h1><p id="identity">Connecting to the board…</p></div>
+<div class="controls">
+<select id="pace" aria-label="Refresh interval"><option value="5">5 sec</option><option value="10">10 sec</option><option value="30">30 sec</option></select>
+<button id="pause"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 2h3v12H3zm7 0h3v12h-3z"/></svg><span>Pause</span></button>
+<button id="save" disabled><svg class="icon" viewBox="0 0 20 20"><path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>Save JSON</button>
+</div></div>
+<div id="notice" hidden></div>
+<section id="overview">
+<div class="grid" id="tiles"></div>
+<div class="grid">
+<article class="card half"><div class="spread"><h2>CPU utilization</h2><span class="small range">Recent samples</span></div><div id="cpulegend" class="legend"></div>
+<div class="plot"><svg id="cpu" class="chart" role="img" aria-label="Per-core busy percentage"></svg><div class="tip" hidden></div></div></article>
+<article class="card half"><div class="spread"><h2>Network traffic</h2><span class="small">wlan0 · KiB/s</span></div><div id="netlegend" class="legend"></div>
+<div class="plot"><svg id="net" class="chart" role="img" aria-label="Receive and transmit rates"></svg><div class="tip" hidden></div></div></article>
+</div>
+<div class="grid three">
+<article class="card"><div class="spread"><h2>Wi-Fi link</h2><span class="tag" id="link">—</span></div><dl id="wifi"></dl></article>
+<article class="card"><div class="spread"><h2>Storage</h2><span class="small">Used / total</span></div><div id="disks"></div></article>
+<article class="card"><div class="spread"><h2>Kernel activity</h2><span class="small">System</span></div><dl id="kernel"></dl></article>
+</div>
+</section>
+<section id="inspect" hidden>
+<div class="grid three" id="panels"></div>
+<div class="card"><details><summary>Raw snapshot · Control Center</summary><pre id="raw"></pre></details></div>
+<p class="notes">Numbers in parentheses are changes since the previous server sample. Station totals can reset on reconnect. Driver submissions count attempts accepted by the driver. A dash means the board did not supply that value. Storage refreshes every 30 seconds.</p>
+</section>
+<div id="message" hidden role="status"></div>
+<section class="card" id="apps" hidden>
+<div class="spread toolbar"><div><h2>Applications</h2><div class="info" id="counts"></div></div><div class="tools"><button id="install">Import ZIP</button><button class="primary" id="new">+ New script</button></div></div>
+<div id="applist" class="scroll"></div>
+<p class="notes">Auto starts a script when the supervisor launches. Retry allows three restarts five seconds apart after failures. Both preferences save immediately.</p>
+</section>
+<section class="card" id="files" hidden>
+<div class="spread toolbar"><div><h2>Workspace</h2><div class="info">/mnt/control · up to 64 KiB per file</div></div>
+<div class="tools"><button id="reload">Refresh</button><button id="upload">Upload</button><button id="newfile" class="primary">+ New file</button></div></div>
+<div id="filelist" class="scroll"></div></section>
+<section class="card" id="editor" hidden>
+<div class="spread toolbar"><input aria-label="Filename" id="filename" maxlength="48"><div class="tools"><button id="cancel">Close</button><button id="write" class="primary">Save file</button></div></div>
+<div class="tools" id="policies"><label><input type="checkbox" id="auto"> Start with supervisor</label><label><input type="checkbox" id="retry"> Retry failures</label></div>
+<div id="codebox"><pre id="paint" aria-hidden="true"></pre><textarea id="src" aria-label="Source code" wrap="off" spellcheck="false"></textarea></div>
+<p class="info" id="size"></p><p class="notes">Review imported code before saving. Use .py for Python or .sh for shell. Install only trusted code. Scripts share one unprivileged account.</p></section>
+<section class="card" id="processes" hidden><div class="spread toolbar"><div><h2>Processes</h2><p class="info">CPU is per core. Stop managed jobs from Applications.</p></div><input placeholder="Find a process" id="filter" aria-label="Filter processes"></div><div class="scroll" id="proclist"></div></section>
+<section class="card" id="logs" hidden><div class="spread toolbar"><h2>Live logs</h2><div class="tools"><select aria-label="Log source" id="source"><option value="">Kernel</option></select><label><input type="checkbox" checked id="follow"> Follow</label></div></div>
+<pre class="log" id="output"></pre><p class="notes">Most recent 8 KiB per application or 16 KiB of kernel messages. App logs stay in RAM until removal or supervisor shutdown.</p></section>
+<section class="card" id="hardware" hidden><div class="spread toolbar"><div><h2>Hardware discovery</h2><p class="info">Read-only Linux inventory. No pin changes or bus transactions.</p></div><div class="tools"><button id="probe">Refresh</button><button id="export" class="primary" disabled>Export report</button></div></div><div id="inventory"></div><details><summary>Raw Linux evidence</summary><pre id="evidence" class="log"></pre></details></section>
+<input type="file" hidden id="picker">
+<footer class="spread"><span>History stays in this tab · up to 10 minutes</span><span id="cost">No samples yet</span><span>Local console · SSH</span></footer>
+</main>
+<script src="/ui.js"></script><script src="/dashboard.js"></script></body></html>

@@ -1,0 +1,73 @@
+Subject: [TEST] esp32s31: preserve the basic rate for outbound EAPOL
+
+Experimental kernel-only test for GrieferPig/linux-esp32-s31 at
+8b172cef95d42f954ff96d1ad4db2aeb6420fad8. No firmware changes.
+The root-only eapol_basic parameter defaults to Y. Set it to N to
+compare the original policy. The eapol_basic_submitted counter measures
+accepted submissions under the test policy, not radio acknowledgements.
+
+--- a/drivers/net/wireless/espressif/esp32s31_softmac.c
++++ b/drivers/net/wireless/espressif/esp32s31_softmac.c
+@@ -41,6 +41,16 @@
+ static const bool sm_txq_napi = true;
+ 
+ static const bool sm_direct_tx = true;
++
++/* Test whether retaining the AP basic rate improves EAPOL delivery.
++ * A zero toggle restores the original policy on subsequent submissions.
++ */
++static bool sm_eapol_basic = true;
++module_param_named(eapol_basic, sm_eapol_basic, bool, 0600);
++MODULE_PARM_DESC(eapol_basic, "Keep the basic rate selected by sm_tx_inner for EAPOL");
++static unsigned int sm_eapol_submitted;
++module_param_named(eapol_basic_submitted, sm_eapol_submitted, uint, 0400);
++MODULE_PARM_DESC(eapol_basic_submitted, "Accepted basic-rate EAPOL submissions, including retries");
+ 
+ static const unsigned int sm_data_tx_rate = 11;
+ static const int sm_data_tx_mcs = 9;
+@@ -617,6 +627,7 @@
+ 		u32 cookie;
+ 		struct s31_softmac_tx_header header = { 0 };
+ 		s8 rate;
++		bool basic_eapol;
+ 
+ 		spin_lock_irqsave(&sm->lock, flags);
+ 		/* A wake callback already owns the final flush. Neither NAPI nor
+@@ -645,6 +656,8 @@
+ 		skb = __skb_dequeue(&sm->tx);
+ 
+ 		rate = IEEE80211_SKB_CB(skb)->control.rates[0].idx;
++		basic_eapol = skb->protocol == cpu_to_be16(ETH_P_PAE) &&
++			      READ_ONCE(sm_eapol_basic);
+ 		/* A stopped BA session sends already queued Linux frames normally.
+ 		 * This is serialized with ampdu_action by submit_lock. */
+ 		if (!sm->tx_ba_operational)
+@@ -652,7 +665,8 @@
+ 
+ 		/* RX may be HT/HE aggregated. Initial QoS TX remains unaggregated
+ 		 * legacy OFDM; never interpret an MCS index as a legacy rate index. */
+-		if (ieee80211_is_data(((struct ieee80211_hdr *)skb->data)->frame_control))
++		if (!basic_eapol &&
++		    ieee80211_is_data(((struct ieee80211_hdr *)skb->data)->frame_control))
+ 			rate = clamp_t(unsigned int, READ_ONCE(sm_data_tx_rate), 4, 11);
+ 		if (rate < 0 || rate >= ARRAY_SIZE(sm->rates)) {
+ 			sm_tx_retire_locked(sm);
+@@ -673,7 +687,7 @@
+ 		header.cookie = cookie;
+ 		header.epoch = sm->epoch;
+ 		header.rate_index = rate;
+-		if (READ_ONCE(sm->associated) && READ_ONCE(sm->tx_ht_peer) &&
++		if (!basic_eapol && READ_ONCE(sm->associated) && READ_ONCE(sm->tx_ht_peer) &&
+ 		    ieee80211_is_data(((struct ieee80211_hdr *)skb->data)->frame_control) &&
+ 		    !is_multicast_ether_addr(((struct ieee80211_hdr *)skb->data)->addr1)) {
+ 			header.reserved[0] = 1;
+@@ -689,6 +703,9 @@
+ 		header.reserved[2] = (unsigned long)IEEE80211_SKB_CB(skb)->rate_driver_data[0];
+ 		ret = esp32s31_radio_softmac_send_skb(&header, skb);
+ 		if (!ret) published = true;
++		/* Count driver submissions only. No frame contents or keys are logged. */
++		if (!ret && basic_eapol)
++			WRITE_ONCE(sm_eapol_submitted, READ_ONCE(sm_eapol_submitted) + 1);
+ 
+ 		if (ret) {
+ 			spin_lock_irqsave(&sm->lock, flags);
