@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-labelledby="title desc">
+  <title id="title">Linux 6.18 on the ESP32-S31</title>
+  <desc id="desc">Project title beside a dashboard readout from a running ESP32-S31: 39 percent CPU, 21.3 MiB RAM available, minus 47 dBm Wi-Fi signal and six minutes of uptime.</desc>
+
+  <defs>
+    <linearGradient id="cpuFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4de8b5" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#4de8b5" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#1d242c" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="380" rx="26" fill="#0d1117"/>
+  <rect width="1200" height="380" rx="26" fill="url(#grid)"/>
+  <rect x="0.5" y="0.5" width="1199" height="379" rx="25.5" fill="none" stroke="#2a323b"/>
+
+  <g id="title-block" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif">
+    <text x="56" y="82" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="700" letter-spacing="1.5" fill="#4de8b5">ESP32-S31  ·  ESP32-P4  ·  RV32</text>
+    <text x="56" y="158" font-size="68" font-weight="800" fill="#e6edf3" letter-spacing="-1">Linux 6.18</text>
+    <text x="56" y="228" font-size="68" font-weight="800" fill="#4de8b5" letter-spacing="-1">on an ESP32.</text>
+    <text x="56" y="272" font-size="22" fill="#9aa7b4">Native RISC-V Linux on Espressif microcontrollers,</text>
+    <text x="56" y="302" font-size="22" fill="#9aa7b4">plus a browser Control Center to run it.</text>
+
+    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600">
+      <rect x="56" y="326" width="152" height="34" rx="17" fill="#16201f" stroke="#2f6f5a"/>
+      <text x="132" y="349" text-anchor="middle" fill="#4de8b5">dual-core SMP</text>
+      <rect x="220" y="326" width="108" height="34" rx="17" fill="#16201f" stroke="#2f6f5a"/>
+      <text x="274" y="349" text-anchor="middle" fill="#4de8b5">Wi-Fi</text>
+      <rect x="340" y="326" width="158" height="34" rx="17" fill="#16201f" stroke="#2f6f5a"/>
+      <text x="419" y="349" text-anchor="middle" fill="#4de8b5">Python 3.14</text>
+    </g>
+  </g>
+
+  <g id="live-readout" transform="translate(616 44)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+    <rect width="524" height="292" rx="18" fill="#1c2127" stroke="#2f3944"/>
+    <path d="M0 62H524" stroke="#2f3944"/>
+    <g transform="translate(28 31)">
+      <rect x="0" y="-12" width="24" height="24" rx="6" fill="none" stroke="#4de8b5" stroke-width="2"/>
+      <path d="M3 0H8L11 -6L14 6L17 0H21" fill="none" stroke="#4de8b5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="38" y="7" font-size="21" font-weight="700" fill="#e6edf3">esp32-s31</text>
+      <text x="152" y="7" font-size="18" fill="#9aa7b4">Linux 6.18.0 · riscv32</text>
+    </g>
+    <circle cx="470" cy="31" r="5" fill="#4de8b5"/>
+    <text x="482" y="37" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700" fill="#4de8b5">LIVE</text>
+
+    <g font-size="20">
+      <g transform="translate(28 112)">
+        <text fill="#9aa7b4">CPU busy</text>
+        <text x="262" fill="#e6edf3" font-weight="700" font-size="26" text-anchor="end">39.0 %</text>
+        <path transform="translate(40 0)" d="M232 6L248 -8L264 4L280 -14L296 -2L312 -10L328 2L344 -12L360 -4L376 -16L392 -6L408 -10L440 -6L468 -12" fill="none" stroke="#4de8b5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="508" cy="-12" r="5" fill="#4de8b5"/>
+      </g>
+      <path d="M28 138H496" stroke="#2a323b"/>
+      <g transform="translate(28 176)">
+        <text fill="#9aa7b4">Available RAM</text>
+        <text x="262" fill="#e6edf3" font-weight="700" font-size="26" text-anchor="end">21.3 MiB</text>
+        <path transform="translate(40 0)" d="M232 4L248 -6L264 6L280 -12L296 -8L312 -14L328 -4L344 -8L376 -10L408 -4L440 -12L468 -10" fill="none" stroke="#b9a2f5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="508" cy="-10" r="5" fill="#b9a2f5"/>
+      </g>
+      <path d="M28 202H496" stroke="#2a323b"/>
+      <g transform="translate(28 240)">
+        <text fill="#9aa7b4">Wi-Fi signal</text>
+        <text x="262" fill="#e6edf3" font-weight="700" font-size="26" text-anchor="end">-47 dBm</text>
+        <path transform="translate(40 0)" d="M232 -4L248 4L264 -10L280 2L296 -12L312 0L328 -8L344 4L360 -10L376 -2L392 -14L408 -6L440 -10L468 -16" fill="none" stroke="#5ab4f5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="508" cy="-16" r="5" fill="#5ab4f5"/>
+      </g>
+      <path d="M28 266H496" stroke="#2a323b"/>
+    </g>
+    <text x="28" y="284" font-size="16" fill="#6e7b88">Real readout from a Waveshare ESP32-S31-Zero</text>
+  </g>
+</svg>

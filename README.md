@@ -1,19 +1,99 @@
 # Linux 6.18 LTS for ESP32-S31 and ESP32-P4
 
-Native RV32 Linux on Espressif microcontrollers
-
-- **ESP32-S31** — Sv32, dual-core SMP, Wi-Fi and Bluetooth.
-- **ESP32-P4** — (Yes, it's *technically* [MMU Linux](#mmu-flavored-mmu))
+<p align="center">
+  <img src="./assets/readme/hero.svg" width="100%"
+       alt="Linux 6.18 on an ESP32: native RISC-V Linux on the ESP32-S31 and ESP32-P4, shown beside a live Control Center readout of CPU, RAM and Wi-Fi signal">
+</p>
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/GrieferPig/esp32-s31-linux-docs/main/bootlog.png"
-       alt="Linux booted on an ESP32-S31 development board"
-       width="850">
+       alt="Linux booting on an ESP32-S31 development board" width="850">
 </p>
 
-## Quick Start
+> A fork of [GrieferPig/esp32-s31-p4-linux](https://github.com/GrieferPig/esp32-s31-p4-linux), tuned for the **Waveshare ESP32-S31-Zero (N32R32)**.
 
-Download the image for your board from the [latest release](https://github.com/GrieferPig/esp32-s31-p4-linux/releases/latest).
+## Full disclosure: a robot did most of this
+
+Yes, an AI wrote most of the changes in this fork. The patches, the helper scripts, the Control Center, the dashboard and, God help you, the docs.
+
+I'm old. I have a job, a family and a to-do list that does not care about RISC-V. Doing this by hand would have taken me roughly a year of evenings. With a frankly obscene pile of AI credits it took about a week. If that offends you, I'm told there are artisanal, small-batch, hand-typed kernel drivers out there, and I wish you well in your search.
+
+What I did: pointed the thing at problems, flashed real hardware, read the logs, and said "no, that is wrong" a lot. What I did **not** do: type most of the code. Treat everything here as a lab notebook from one board, not a guarantee. Read before you flash.
+
+## What this fork adds
+
+Everything below was exercised on one Waveshare ESP32-S31-Zero N32R32, firmware tag `s31-n32r32-v0.1.0-rc1`.
+
+- **Stable Wi-Fi** from six driver patches, with a 12 Mbps default and a 6 Mbps recovery setting.
+- **Both cores** running Linux 6.18 SMP, with Python 3.14 on board.
+- **Split storage** with a writable JFFS2 `/mnt` (about 10 MiB free) for your own scripts and programs.
+- **Password SSH** and an uploader that verifies checksums.
+- **Control Center**: a browser UI to watch the board, run scripts and read logs.
+- **A read-only web dashboard** on port 8080.
+
+## Control Center
+
+Control Center is a small C supervisor on the S31 plus a private browser page on your PC, reached over SSH. These are screenshots from the running board.
+
+<p align="center">
+  <img src="./assets/readme/overview.png" width="100%"
+       alt="Control Center Overview tab showing CPU 39 percent, 21.3 MiB RAM available, Wi-Fi at minus 47 dBm, uptime, CPU and network graphs, Wi-Fi link, storage and kernel activity">
+</p>
+
+| Tab | What it is for |
+|---|---|
+| **Overview** | Both cores, available RAM, Wi-Fi signal, uptime, network throughput, storage and kernel activity. Hover a graph for values. |
+| **Diagnostics** | Per-core CPU breakdown, scheduler, memory, Wi-Fi station counters and `wlan0` totals. |
+| **Applications** | Create, import (ZIP), start and stop Python and shell scripts. 16 slots. **Auto** starts a script with the supervisor, **Retry** restarts it up to three times. |
+| **Files** | Upload, edit, download and delete files under `/mnt/control` (64 KiB per file). |
+| **Processes** | Live process list with state, resident memory and CPU time. |
+| **Logs** | Per-script output (last 8 KiB each) and the kernel log. |
+| **Hardware** | Read-only inventory of GPIO, I2C, SPI, UART, PWM, ADC and interrupts, exportable as JSON. |
+
+<table>
+  <tr>
+    <td width="50%"><img src="./assets/readme/diagnostics.png" alt="Diagnostics tab with per-core CPU, scheduling, memory, station counters and wlan0 totals"></td>
+    <td width="50%"><img src="./assets/readme/processes.png" alt="Processes tab listing PID, name, state, resident memory and CPU time"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Diagnostics</sub></td>
+    <td align="center"><sub>Processes</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="./assets/readme/applications.png" alt="Applications tab with Import ZIP and New script buttons"></td>
+    <td width="50%"><img src="./assets/readme/files.png" alt="Files tab showing the /mnt/control workspace with Refresh, Upload and New file"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Applications</sub></td>
+    <td align="center"><sub>Files</sub></td>
+  </tr>
+</table>
+
+Screenshots have the board's IP address blanked out.
+
+### Try it
+
+You need a working SSH login to the board and the RC1 cross-compiler in Debian WSL. In PowerShell, from [`scripts/helpers/`](./scripts/helpers/):
+
+```powershell
+$Board = Read-Host "Current S31 IPv4 address"
+.\Start-S31Control.ps1 -Board $Board -Install   # build and install once
+.\Start-S31Control.ps1 -Board $Board            # connect later
+```
+
+Leave PowerShell open and use the private `127.0.0.1` link it prints. Press **Ctrl+C** to disconnect (the supervisor keeps running on the board). Then:
+
+1. **Files ? Upload** `examples/heartbeat.sh`.
+2. **Applications ? Start**, then open **Logs**.
+3. Try **Applications ? Import ZIP** with `examples/memory.zip`.
+
+Control Center runs as root and switches scripts to an unprivileged user. Run trusted scripts only, on a trusted LAN. Full setup, limits and troubleshooting are in the [owner's manual](./guides/s31/OWNERS_MANUAL.md#control-center).
+
+## Quick start
+
+Using an S31-Zero N32R32? Follow the [NOOB guide](./guides/s31/NOOB_S31_LINUX.md): it covers building in WSL, flashing, Wi-Fi setup and recovery. Then use the [owner's manual](./guides/s31/OWNERS_MANUAL.md) for SSH, uploading scripts and the dashboard.
+
+Other boards: download the image for your board from the upstream [latest release](https://github.com/GrieferPig/esp32-s31-p4-linux/releases/latest).
 
 | Board | Flash image |
 |---|---|
@@ -36,13 +116,29 @@ make TARGET=esp32s31 image
 make TARGET=esp32p4 image
 ```
 
+The S31-Zero N32R32 needs extra steps and a patched branch. See the [NOOB guide](./guides/s31/NOOB_S31_LINUX.md#2-build-in-wsl).
+
 ## Documentation
 
-~[Over here](...)~
+| Guide | Read it for |
+|---|---|
+| [Owner's manual](./guides/s31/OWNERS_MANUAL.md) | Daily use: connect, Wi-Fi, upload and run scripts, storage, recovery, dashboard, Control Center |
+| [NOOB S31 Linux](./guides/s31/NOOB_S31_LINUX.md) | The long field guide: build, flash, Wi-Fi fixes, benchmarks and the running lab log |
+| [Hardware checklist](./guides/s31/S31-TODO.md) | What has and has not been validated on the board |
+| [Helper scripts](./scripts/helpers/README.md) | Upload, dashboard, Control Center and benchmark tools |
 
-> Note: Outdated, updates pending.
+Quick health check on the board:
+
+```sh
+s31-status
+iw dev wlan0 info
+s31-ssh status
+df -h /mnt
+```
 
 ## Hardware support
+
+Inherited from upstream. The S31-Zero column below is the part this fork actively exercises on real hardware.
 
 ### Legend
 
@@ -112,8 +208,8 @@ That said, for applications that loads dynamic libraries (like `CPython` when lo
 [^2]: i guess
 [^3]: **Beware that applications CAN overwrite each other's memory under this mode.**
 
-### Vibe-coded?
+### Vibe-coded? (upstream author's answer)
 
-I noticed folks on [Hacker News](https://news.ycombinator.com/item?id=49087499) questioning the use of AI-generated code. For transparency:
+The upstream author, GrieferPig, wrote this one. I noticed folks on [Hacker News](https://news.ycombinator.com/item?id=49087499) questioning the use of AI-generated code. For transparency:
 
 Yes. I understand the esp32 microcontroller architecture to some extent, but I barely know how to port Linux to other RISC-V platforms. What I did is to tell the agent something like "Go implement an IPC transport that uses a shared SRAM buffer and an IPC interrupt doorbell" or "sdmmc uses designware ip, search esp-idf usage and port the existing Linux driver over." An AI agent on its own would never discover S31's bespoke hardware behavior without my guidance, for example, that the register `mcliccfg` has writable bits, despite esp-idf saying otherwise. However, AI assistance is the direct reason why I am able to progress this fast, and I did learn a lot about kernel development during the process.
