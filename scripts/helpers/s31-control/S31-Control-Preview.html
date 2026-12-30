@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>S31 • Control Center</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#0a1016;--panel:#111a23;--line:#23313e;--txt:#edf3fa;--sub:#98aabd;--mint:#4be1b2;--lilac:#ad9cff;--sky:#64b8ff;--amber:#ffbd72;--mono:ui-monospace,Consolas,"Liberation Mono",monospace}
+body{margin:0;color:var(--txt);background:var(--bg);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}button,select{background:#14202b;color:inherit;border:1px solid #2b3a49;border-radius:8px;font:inherit;font-size:13px;font-weight:500;height:36px;padding:0 13px;cursor:pointer}
+button:hover,select:hover{background:#1b2e3c}button:disabled{opacity:.5;cursor:default}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--mint)}
+header{background:#0d151e;border-bottom:1px solid var(--line)}
+.wrap{width:min(1260px,93%);margin:auto}
+.row,nav,.controls,.brand,.legend,.metric,.spread,.status{display:flex;align-items:center;gap:10px}
+.spread{justify-content:space-between}.top{height:68px}.brand{font-size:21px;font-weight:720;letter-spacing:-.8px;white-space:nowrap}
+.brand svg{width:33px;color:var(--mint)}.brand span{font-weight:450;color:#9caec1;font-size:17px;letter-spacing:-.4px}
+nav{height:100%;margin-left:36px;gap:25px}nav button{height:100%;background:none!important;padding:0 2px;border:0;border-radius:0;border-bottom:2px solid transparent;color:var(--sub);font-size:14px}
+nav button[aria-pressed=true]{color:var(--mint);border-color:var(--mint)}
+.status,.small,.mono,.stamp,time,.flag{font:12px var(--mono);color:var(--sub)}
+.status{color:var(--mint);gap:8px;text-transform:uppercase;font-weight:bold;letter-spacing:1px}
+.status:before,.dot{content:"";display:inline-block;height:7px;width:7px;background:currentColor;border-radius:50%}
+.status:before{box-shadow:0 0 0 4px #45e9b311}.warn{color:var(--amber)!important}
+.intro{margin:27px 0 22px}.eyebrow{color:var(--mint);font:600 11px var(--mono);text-transform:uppercase;letter-spacing:1.6px}
+h1,h2,p,h3{margin:0}h1{font-size:30px;letter-spacing:-1px;line-height:1.25;margin-bottom:5px}h2{font-size:16px;letter-spacing:-.25px;font-weight:600}
+#identity{color:var(--sub);font-size:13px;overflow-wrap:anywhere}
+.controls{gap:7px}.controls button{display:flex;align-items:center;justify-content:center;gap:7px}.controls svg{width:15px;height:15px}
+.grid{display:grid;gap:15px;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:15px}
+.card{min-width:0;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:19px 21px}
+.metric{gap:8px;color:#bbcad9;font-size:13px;font-weight:500}
+.icon{height:17px;width:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.metric svg{color:var(--accent)}
+.value{font-size:32px;font-weight:600;letter-spacing:-1.3px;margin:10px 0 5px;line-height:1.25;white-space:nowrap}.tile:last-child .value{font-size:clamp(20px,2.1vw,30px)}.value small{font-size:16px;color:var(--sub);font-weight:400;letter-spacing:0;margin-left:5px}
+.desc{font-size:12px;color:var(--sub)}.tile{position:relative;overflow:hidden}.tile .mini{position:absolute;bottom:16px;right:15px;width:26%;height:34px;pointer-events:none}
+.half{grid-column:span 2}.chart{display:block;width:100%;height:205px;margin-top:12px;overflow:visible;touch-action:pan-y}
+.plot{position:relative}.legend{margin-top:15px;gap:20px;color:var(--sub);font-size:12px;flex-wrap:wrap}
+.legend b{margin-left:4px;color:var(--txt);font:13px var(--mono)}
+.dot{margin-right:6px;vertical-align:1px}
+.tip{position:absolute;pointer-events:none;padding:9px 12px;border:1px solid #364757;border-radius:7px;background:#081018f7;font:12px/1.8 var(--mono);white-space:pre;top:4px;box-shadow:0 5px 14px #0005}
+.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+dl{margin:12px 0 0}dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px solid #1f2b36;font-size:13px}
+dl>div:last-child{border:none;padding-bottom:0}dt{color:var(--sub)}dd{margin:0;text-align:right;font:13px/1.4 var(--mono);overflow-wrap:anywhere}
+.tag{color:var(--mint);background:#4be1b210;border-radius:5px;padding:4px 7px;font:11px var(--mono)}
+.disk{margin-top:19px}.disk .spread{font:13px var(--mono)}.rail{height:7px;overflow:hidden;border-radius:5px;background:#22313e;margin:10px 0 6px}.rail div{height:100%;border-radius:5px;transition:width .3s}
+#notice{padding:10px 14px;background:#281f17;color:var(--amber);border:1px solid #674526;border-radius:9px;margin-bottom:16px}
+footer{padding:4px 0 26px;flex-wrap:wrap}footer,.notes{font-size:12px;color:var(--sub)}
+#inspect .card{margin-bottom:0}summary{cursor:pointer}pre{overflow:auto;font:12px/1.6 var(--mono);max-height:450px}.notes{margin:14px 0}
+a{color:var(--mint)}.livebar{gap:19px}
+@media(max-width:1020px){.tile .mini{display:none}.card{padding:16px}.value{font-size:27px}.three{grid-template-columns:repeat(2,minmax(0,1fr))}.three>.card:last-child{grid-column:span 2}.intro{flex-wrap:wrap}.stamp{display:none}}
+@media(max-width:760px){.wrap{width:94%}.grid{gap:10px;margin-bottom:10px;grid-template-columns:repeat(2,minmax(0,1fr))}.half,.three>.card,#inspect .card{grid-column:1/-1}.top{height:56px}nav{margin-left:12px;gap:13px}nav button{font-size:13px}.brand span{display:none}.intro{margin:19px 0 15px;gap:15px}.controls{width:100%}h1{font-size:24px}.card{padding:14px}.value{font-size:25px}.value small{font-size:13px}.chart{height:174px}.legend{gap:11px}.metric{font-size:12px}.small{font-size:11px}.brand{font-size:18px}.brand svg{width:25px}.status{font-size:10px}.status:before{width:6px;height:6px}.desc{font-size:11px}h2{font-size:15px}.controls button,.controls select{padding:0 10px}.legend b{font-size:12px}}
+nav{gap:18px;margin-left:22px}.top>.row:first-child{min-width:0}.top{gap:14px}
+.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.toolbar{margin-bottom:16px;flex-wrap:wrap;gap:12px}
+.primary{background:var(--mint);color:#06271e;border:0;font-weight:650}.primary:hover{background:#81efcf}
+.danger{color:#ffafa6}input,textarea{background:var(--bg);border:1px solid #324356;border-radius:8px;font:13px var(--mono);padding:10px;color:var(--txt);max-width:100%}
+input[type=checkbox]{accent-color:var(--mint)}.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:12px 10px}th{color:var(--sub);font-size:12px;font-weight:500}
+tr:last-child td{border:0}td:first-child{padding-left:0;font:13px var(--mono)}td button{height:30px;margin-right:6px}
+tr:hover{background:#15222c}.info{margin:5px 0 12px;color:var(--sub);font-size:13px}
+#message{padding:10px 15px;background:#142a2a;color:var(--mint);border-radius:8px;margin-bottom:14px;overflow-wrap:anywhere}
+section.card{margin-bottom:15px}.log{min-height:220px;margin-bottom:0;padding:14px;background:var(--bg);border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere;color:#d6eae6}
+#codebox{position:relative;height:clamp(260px,48vh,650px);margin:14px 0;overflow:hidden;background:#091219;border:1px solid #304253;border-radius:9px}
+#src,#paint{position:absolute;inset:0;margin:0;font:14px/1.65 var(--mono);tab-size:4;white-space:pre;overflow:auto;border:0;padding:14px;width:100%;height:100%;max-height:none}
+#paint{pointer-events:none;color:#d9e6ef}#src{resize:none;background:transparent;color:transparent;caret-color:white}#src::selection{background:#64b8ff55}
+.kw{color:var(--lilac)}.str{color:var(--mint)}.comment{color:var(--sub)}.num{color:var(--amber)}
+#inventory td{white-space:normal;overflow-wrap:anywhere;vertical-align:top}#inventory td:first-child{width:15%}#inventory td:nth-child(2){width:24%}
+@media(max-width:1250px){.stamp{display:none}.brand span{display:none}}
+@media(max-width:970px){.top{height:98px;position:relative;align-items:flex-start;padding-top:11px}.top>.row:first-child{height:32px!important}.brand span{display:inline}.livebar{height:32px}nav{position:absolute;bottom:0;left:0;margin:0;height:44px;width:100%;overflow:auto}.toolbar{align-items:flex-start}}
+</style>
+</head>
+<body>
+<header><div class="wrap spread top">
+<div class="row" style="height:100%"><div class="brand">
+<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="24" height="24" rx="6"/><path d="M12 2v4m6-4v4m6-4v4M12 30v4m6-4v4m6-4v4M2 12h4m-4 6h4m-4 6h4M30 12h4m-4 6h4m-4 6h4M10 19h4l3-7 3 12 2-5h4"/></svg>
+S31 <span>Control Center</span></div>
+<nav aria-label="Dashboard views"><button id="overviewBtn" aria-pressed="true">Overview</button><button id="inspectBtn" aria-pressed="false">Diagnostics</button><button id="appsBtn" aria-pressed="false">Applications</button><button id="filesBtn" aria-pressed="false">Files</button><button id="processesBtn" aria-pressed="false">Processes</button><button id="logsBtn" aria-pressed="false">Logs</button><button id="hardwareBtn" aria-pressed="false">Hardware</button></nav></div>
+<div class="row livebar"><span class="stamp" id="updated">Waiting for board</span><div role="status" class="status" id="status">Starting</div></div></div></header>
+<main class="wrap"><p class="eyebrow" style="margin:20px 0">Offline demo · simulated data · edits stay in this tab · no scripts execute</p>
+<div class="spread intro">
+<div><h1 id="hostname">ESP32-S31</h1><p id="identity">Connecting to the board…</p></div>
+<div class="controls">
+<select id="pace" aria-label="Refresh interval"><option value="5">5 sec</option><option value="10">10 sec</option><option value="30">30 sec</option></select>
+<button id="pause"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 2h3v12H3zm7 0h3v12h-3z"/></svg><span>Pause</span></button>
+<button id="save" disabled><svg class="icon" viewBox="0 0 20 20"><path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>Save JSON</button>
+</div></div>
+<div id="notice" hidden></div>
+<section id="overview">
+<div class="grid" id="tiles"></div>
+<div class="grid">
+<article class="card half"><div class="spread"><h2>CPU utilization</h2><span class="small range">Recent samples</span></div><div id="cpulegend" class="legend"></div>
+<div class="plot"><svg id="cpu" class="chart" role="img" aria-label="Per-core busy percentage"></svg><div class="tip" hidden></div></div></article>
+<article class="card half"><div class="spread"><h2>Network traffic</h2><span class="small">wlan0 · KiB/s</span></div><div id="netlegend" class="legend"></div>
+<div class="plot"><svg id="net" class="chart" role="img" aria-label="Receive and transmit rates"></svg><div class="tip" hidden></div></div></article>
+</div>
+<div class="grid three">
+<article class="card"><div class="spread"><h2>Wi-Fi link</h2><span class="tag" id="link">—</span></div><dl id="wifi"></dl></article>
+<article class="card"><div class="spread"><h2>Storage</h2><span class="small">Used / total</span></div><div id="disks"></div></article>
+<article class="card"><div class="spread"><h2>Kernel activity</h2><span class="small">System</span></div><dl id="kernel"></dl></article>
+</div>
+</section>
+<section id="inspect" hidden>
+<div class="grid three" id="panels"></div>
+<div class="card"><details><summary>Raw snapshot · Control Center</summary><pre id="raw"></pre></details></div>
+<p class="notes">Numbers in parentheses are changes since the previous server sample. Station totals can reset on reconnect. Driver submissions count attempts accepted by the driver. A dash means the board did not supply that value. Storage refreshes every 30 seconds.</p>
+</section>
+<div id="message" hidden role="status"></div>
+<section class="card" id="apps" hidden>
+<div class="spread toolbar"><div><h2>Applications</h2><div class="info" id="counts"></div></div><div class="tools"><button id="install">Import ZIP</button><button class="primary" id="new">+ New script</button></div></div>
+<div id="applist" class="scroll"></div>
+<p class="notes">Auto starts a script when the supervisor launches. Retry allows three restarts five seconds apart after failures. Both preferences save immediately.</p>
+</section>
+<section class="card" id="files" hidden>
+<div class="spread toolbar"><div><h2>Workspace</h2><div class="info">/mnt/control · up to 64 KiB per file</div></div>
+<div class="tools"><button id="reload">Refresh</button><button id="upload">Upload</button><button id="newfile" class="primary">+ New file</button></div></div>
+<div id="filelist" class="scroll"></div></section>
+<section class="card" id="editor" hidden>
+<div class="spread toolbar"><input aria-label="Filename" id="filename" maxlength="48"><div class="tools"><button id="cancel">Close</button><button id="write" class="primary">Save file</button></div></div>
+<div class="tools" id="policies"><label><input type="checkbox" id="auto"> Start with supervisor</label><label><input type="checkbox" id="retry"> Retry failures</label></div>
+<div id="codebox"><pre id="paint" aria-hidden="true"></pre><textarea id="src" aria-label="Source code" wrap="off" spellcheck="false"></textarea></div>
+<p class="info" id="size"></p><p class="notes">Review imported code before saving. Use .py for Python or .sh for shell. Install only trusted code. Scripts share one unprivileged account.</p></section>
+<section class="card" id="processes" hidden><div class="spread toolbar"><div><h2>Processes</h2><p class="info">CPU is per core. Stop managed jobs from Applications.</p></div><input placeholder="Find a process" id="filter" aria-label="Filter processes"></div><div class="scroll" id="proclist"></div></section>
+<section class="card" id="logs" hidden><div class="spread toolbar"><h2>Live logs</h2><div class="tools"><select aria-label="Log source" id="source"><option value="">Kernel</option></select><label><input type="checkbox" checked id="follow"> Follow</label></div></div>
+<pre class="log" id="output"></pre><p class="notes">Most recent 8 KiB per application or 16 KiB of kernel messages. App logs stay in RAM until removal or supervisor shutdown.</p></section>
+<section class="card" id="hardware" hidden><div class="spread toolbar"><div><h2>Hardware discovery</h2><p class="info">Read-only Linux inventory. No pin changes or bus transactions.</p></div><div class="tools"><button id="probe">Refresh</button><button id="export" class="primary" disabled>Export report</button></div></div><div id="inventory"></div><details><summary>Raw Linux evidence</summary><pre id="evidence" class="log"></pre></details></section>
+<input type="file" hidden id="picker">
+<footer class="spread"><span>History stays in this tab · up to 10 minutes</span><span id="cost">No samples yet</span><span>Offline preview</span></footer>
+</main>
+<script> 'use strict';
+const by=id=>document.getElementById(id);
+let current='overview',items=[],dirty=false,revision=null,back='apps',older,processRows=[],inventory=null;
+const exampleScripts={"memory.py": "import os\nimport time\n\nprint(\"Memory monitor running as UID\", os.getuid())\nwhile True:\n    with open(\"/proc/meminfo\", \"r\") as stream:\n        for line in stream:\n            if line.startswith(\"MemAvailable:\"):\n                print(line.strip())\n                break\n    time.sleep(10)\n", "heartbeat.sh": "#!/bin/sh\necho \"Hello from the S31\"\nid\nwhile :; do\n    read seconds rest < /proc/uptime\n    echo \"Uptime: $seconds seconds\"\n    sleep 5\ndone\n"};
+let library=Object.entries(exampleScripts).map(([name,script],i)=>({name,data:btoa(script),pid:i?0:78,state:i?'Stopped':'Running',auto:false,retry:false,age:i?0:112,size:script.length}));
+async function rpc(op,q={}){
+ let f=library.find(x=>x.name===q.name);
+ if(op==='status')return fixture(tick++);
+ if(op==='list')return structuredClone(library);
+ if(op==='read')return {data:f.data,rev:'demo'};
+ if(op==='kernel')return 'Preview only. Kernel messages will appear here on the S31.';
+ if(op==='log')return 'Simulated log · '+q.name+'\n'+(f.pid?'Application running. No code executes in this demo.':'Stopped');
+ if(op==='hardware')return {complete:true,raw:'Preview only. Run discovery on the S31 for actual results.',interfaces:Object.fromEntries(['GPIO','I2C','SPI','UART','PWM','ADC','Timers','Interrupts'].map(k=>[k,{observation:'Awaiting board',note:'No live hardware in the preview.',evidence:[]}]))};
+ if(op==='processes')return {at:Date.now()/1000,rows:[['1','init','S','212','10','1'],['71','s31cc','S','580','150','5'],...library.filter(x=>x.pid).map(x=>[''+x.pid,x.name,'S','310','30','11'])]};
+ if(op==='package')throw Error('ZIP inspection requires the PC launcher.');
+ if(op==='policy'){f.auto=q.auto;f.retry=q.retry;return true}
+ if(op==='rename'){f.name=q.new;return true}
+ if(op==='remove'){library=library.filter(x=>x!==f);return true}
+ if(op==='create'||op==='save'){
+   if(f&&op==='create')throw Error('File exists.');
+   if(!f){f={name:q.name,pid:0,state:/\.(sh|py)$/.test(q.name)?'Stopped':'File',age:0,auto:false,retry:false};library.push(f)}
+   f.data=q.data;f.size=atob(q.data).length;return {rev:'demo'}
+ }
+ f.pid=op==='stop'?0:110+library.indexOf(f);f.age=0;f.state=f.pid?'Running':'Stopped';return true
+}
+function msg(t='',err=false){let el=by('message');el.hidden=!t;el.classList.toggle('warn',err);el.textContent=t}
+function act(fn){return async function(){
+ if(this.busy)return;this.busy=true;msg();
+ try{await fn()}catch(e){msg(e.message,true)}finally{this.busy=false}
+}}
+function click(id,fn){by(id).onclick=act(fn)}
+function btn(t,fn,cl='',off=false){let b=document.createElement('button');b.textContent=t;b.onclick=act(fn);b.className=cl;b.disabled=off;return b}
+function elem(tag,t,cl=''){const x=document.createElement(tag);x.textContent=t;x.className=cl;return x}
+function table(id,heads,rows,empty){
+ const root=by(id);root.replaceChildren();
+ if(!rows.length){root.append(elem('p',empty||'No matching items.','notes'));return}
+ const t=document.createElement('table'),h=t.createTHead().insertRow(),b=t.createTBody();
+ for(let s of heads)h.append(elem('th',s));
+ for(let row of rows){const tr=b.insertRow();for(let cell of row)tr.insertCell().append(...[cell].flat())}
+ root.append(t)
+}
+function download(name,b){
+ let a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(b);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+const raw=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function enc(v){if(v.length>65536)throw Error('64 KiB maximum');return btoa(Array.from(v,x=>String.fromCharCode(x)).join(''))}
+function checkDirty(){return !dirty||confirm('Discard unsaved changes?')}
+async function show(id,skip=false){
+ if(!skip&&!checkDirty())return;
+ dirty=false;current=id;
+ document.querySelectorAll('main>section').forEach(x=>x.hidden=x.id!==id);
+ document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-pressed',x.id===(id==='editor'?back:id)+'Btn'));
+ if(id==='overview')charts();
+ if(id==='inspect'&&last)details(last);
+ if(id==='logs')await loadItems();
+ if(id==='hardware'&&!inventory)await discover();
+ await refreshTab(true)
+}
+document.querySelectorAll('nav button').forEach(b=>click(b.id,()=>show(b.id.slice(0,-3))));
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
+async function refreshTab(force=false){
+ try{
+ if(current==='apps'||current==='files'){
+   if(force||!by(current).contains(document.activeElement)||document.activeElement.tagName!=='INPUT')await loadItems()
+ }else if(current==='logs'&&(force||by('follow').checked))await logs();
+ else if(current==='processes')await procs();
+ }catch(e){msg(e.message,true)}
+}
+async function command(op,name){
+ await rpc(op,{name});await loadItems();msg(name+' · '+op+' requested')
+}
+function checkbox(f,key,label){
+ const c=document.createElement('input');c.type='checkbox';c.checked=f[key];c.setAttribute('aria-label',label+' '+f.name);
+ c.onchange=async()=>{c.disabled=true;try{await rpc('policy',{name:f.name,auto:f.auto,retry:f.retry,[key]:c.checked});f[key]=c.checked;msg('Saved policy for '+f.name)}catch(e){c.checked=!c.checked;msg(e.message,true)}finally{c.disabled=false}};
+ return c
+}
+async function loadItems(){
+ items=await rpc('list');
+ const apps=items.filter(f=>f.state!=='File');
+ by('counts').textContent=apps.filter(f=>f.pid).length+' running · '+apps.length+' installed · 16 slots';
+ const select=by('source'),before=select.value;
+ if(Array.from(select.options).slice(1).map(o=>o.value).join('/')!==apps.map(f=>f.name).join('/')){
+ select.replaceChildren(new Option('Kernel',''),...apps.map(f=>new Option(f.name,f.name)));select.value=before}
+ table('applist',['Script','Status','PID','Uptime','Auto','Retry','Actions'],apps.map(f=>{
+   const k=f.name,active=f.pid||f.state==='Retry pending';
+   return [k,elem('span',f.state,f.pid?'tag':f.state==='Stopped'?'small':'warn'),f.pid||'—',f.pid?duration(f.age):'—',
+   checkbox(f,'auto','Start automatically'),checkbox(f,'retry','Retry'),[
+    btn(active?'Stop':'Start',()=>command(active?'stop':'start',k),active?'':'primary'),
+    btn('Restart',()=>command('restart',k),'',!f.pid),btn('Logs',async()=>{select.value=k;await show('logs')}),
+    btn('Edit',()=>edit(f),'',!!active)]]
+ }),'Create a Python or shell script, upload one in Files, or import the included memory.zip example.');
+ table('filelist',['Name','Bytes','Status','Actions'],items.map(f=>{
+ const name=f.name,off=!!f.pid||f.state==='Retry pending';
+ return [name,f.size.toLocaleString(),f.state,[
+ btn('Edit',()=>edit(f),'',off),
+ btn('Download',async()=>download(name,new Blob([raw((await rpc('read',{name})).data)]))),
+ btn('Rename',async()=>{const v=prompt('New filename',name);if(!v||v===name)return;const {rev}=await rpc('read',{name});await rpc('rename',{name,new:v,rev});await loadItems()},'',off),
+ btn('Remove',async()=>{const {rev}=await rpc('read',{name});if(confirm('Permanently remove '+name+' and its policy?')){await rpc('remove',{name,rev});await loadItems()}},'danger',off)]]
+ }),'No files yet. Upload examples/heartbeat.sh to get started.')
+}
+async function edit(f=null,pkg=null){
+ let body=pkg?.text??(current==='apps'?'print("Hello from the S31")\n':'');
+ revision=null;
+ if(f){
+   let r=await rpc('read',{name:f.name});
+   body=new TextDecoder('utf-8',{fatal:true}).decode(raw(r.data));
+   if(body.includes('\0'))throw Error('Binary file. Use Download.');
+   revision=r.rev
+ }
+ back=current;by('filename').value=f?.name||pkg?.name||(back==='apps'?'hello.py':'notes.txt');
+ by('filename').disabled=!!f;by('src').value=body;
+ by('auto').checked=!!pkg?.auto;by('retry').checked=!!pkg?.retry;
+ by('write').textContent=pkg?'Install script':'Save file';
+ await show('editor');highlight();dirty=!!pkg;by('src').focus()
+}
+function highlight(){
+ const s=by('src').value,p=by('paint');p.replaceChildren();
+ const re=/#.*|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:if|for|while|do|done|in|fi|then|else|elif|break|from|import|return|try|except|def|class|function|with|as|echo|print|sleep|True|False|None|and|or|not|continue|export|exit|[0-9]+)\b/g;
+ let i=0;
+ for(const m of s.matchAll(re)){
+   p.append(s.slice(i,m.index),elem('span',m[0],m[0][0]==='#'?'comment':/^['"]/.test(m[0])?'str':/^\d/.test(m[0])?'num':'kw'));i=m.index+m[0].length
+ }
+ p.append(s.slice(i)+'\n');by('src').onscroll();
+ by('size').textContent=new TextEncoder().encode(s).length.toLocaleString()+' / 65,536 bytes · UTF-8 · LF';
+ by('policies').hidden=!!revision||!(/\.(py|sh)$/).test(by('filename').value)
+}
+by('src').onscroll=()=>{by('paint').scrollTop=by('src').scrollTop;by('paint').scrollLeft=by('src').scrollLeft};
+by('src').oninput=by('filename').oninput=()=>{dirty=true;highlight()};
+by('src').onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();e.target.setRangeText('    ',e.target.selectionStart,e.target.selectionEnd,'end');e.target.oninput()}};
+click('cancel',()=>show(back));
+click('write',async()=>{
+ const name=by('filename').value,data=enc(new TextEncoder().encode(by('src').value));
+ const apply=!by('policies').hidden&&(by('auto').checked||by('retry').checked);
+ if(apply&&by('auto').checked&&!confirm('Start this script automatically on future supervisor launches?'))return;
+ const r=await rpc(revision?'save':'create',{name,data,rev:revision});
+ revision=r.rev;dirty=false;
+ try{if(apply)await rpc('policy',{name,auto:by('auto').checked,retry:by('retry').checked})}
+ catch(e){await show(back,true);throw Error('File saved. Policy failed. '+e.message)}
+ await show(back,true);msg(name+' saved. '+(/\.(py|sh)$/.test(name)?'Use Applications to start it.':''))
+});
+click('new',()=>edit());click('newfile',()=>edit());click('reload',loadItems);
+function pick(zip){
+ const input=by('picker');input.accept=zip?'.zip':'';input.value='';
+ input.onchange=act(async()=>{
+   const f=input.files[0];if(!f)return;
+   if(f.size>(zip?100000:65536))throw Error('File too large');
+   const bytes=new Uint8Array(await f.arrayBuffer());
+   if(zip){const data=btoa(Array.from(bytes,x=>String.fromCharCode(x)).join(''));return edit(null,await rpc('package',{data}))}
+   await rpc('create',{name:f.name,data:enc(bytes)});await loadItems();msg('Uploaded '+f.name)
+ });input.click()
+}
+click('install',()=>pick(true));click('upload',()=>pick(false));
+async function logs(){
+ const name=by('source').value;
+ const output=await rpc(name?'log':'kernel',name?{name}:{});
+ if(name!==by('source').value)return;
+ by('output').textContent=output||'No output yet.';if(by('follow').checked)by('output').scrollTop=by('output').scrollHeight
+}
+by('source').onchange=act(async()=>{by('output').textContent='';await logs()});
+async function procs(){
+ const now=await rpc('processes'),t=now.at-(older?.at||now.at),map=new Map(older?.rows.map(r=>[r[0]+':'+r[5],+r[4]]));
+ processRows=now.rows.map(([pid,comm,state,rss,cpu,start])=>{
+ const d=cpu-map.get(pid+':'+start);return [pid,comm,state,n(+rss,' KiB'),t>0&&d>=0?d/(10*t):-1,n(cpu/1000,' s',2)]
+ }).sort((a,b)=>b[4]-a[4]||a[0]-b[0]);older=now;drawProcs()
+}
+function drawProcs(){
+ const key=by('filter').value.toLowerCase();
+ table('proclist',['PID','Process','State','Resident','CPU','CPU time'],processRows.filter(r=>(r[0]+' '+r[1]).toLowerCase().includes(key)).map(r=>r.map((c,i)=>i===4?(c<0?'—':n(c,'%',1)):c)))
+}
+by('filter').oninput=drawProcs;
+async function discover(){
+ by('export').disabled=true;by('inventory').textContent='Reading kernel metadata…';
+ inventory=await rpc('hardware');
+ if(!inventory.complete)msg('Report incomplete. Try the standalone discovery command.',true);
+ table('inventory',['Interface','Linux evidence','What to verify'],Object.entries(inventory.interfaces).map(([k,v])=>[
+ k,[elem('span',v.observation,v.evidence.length?'tag':'small'),
+ elem('p',v.evidence.filter(x=>x.source!=='info').slice(0,3).map(x=>x.value).join(' · '),'notes')],v.note]));
+ by('evidence').textContent=inventory.raw;by('export').disabled=false
+}
+click('probe',discover);
+click('export',()=>download('s31-hardware-'+Date.now()+'.json',new Blob([JSON.stringify(inventory,null,2)],{type:'application/json'})));
+
+'use strict';
+const $=id=>document.getElementById(id), set=(id,v)=>$(id).textContent=v;
+const colors=['#4be1b2','#ad9cff','#64b8ff','#ffbd72'];
+const titles=['CPU busy','Available RAM','Wi-Fi signal','Uptime'];
+const icons=['M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3','M2 6h20v11H2zM6 10v3m4-3v3m4-3v3m4-3v3M5 17v3m4-3v3m6-3v3m4-3v3','M2 9Q12 0 22 9M5 13q7-7 14 0M9 17q3-3 6 0M12 20h.1','M12 3a9 9 0 1 0 .1 0M12 7v5l4 2'];
+$('tiles').innerHTML=titles.map((title,i)=>'<article class="card tile" style="--accent:'+colors[i]+'"><div class="metric"><svg class="icon" viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+title+'</div><div class="value" id="val'+i+'">—</div><div class="desc" id="desc'+i+'">Waiting for data</div><svg class="mini" id="mini'+i+'" aria-hidden="true"></svg></article>').join('');
+let data=[],last=null,timer,paused=false,pending=false,failures=0;
+const good=Number.isFinite;
+const n=(x,suffix='',p=0)=>good(x)?x.toLocaleString('en-US',{minimumFractionDigits:p,maximumFractionDigits:p})+suffix:'—';
+const div=(x,d)=>good(x)?x/d:null;
+const duration=s=>good(s)?(s>=86400?Math.floor(s/86400)+'d ':'')+[Math.floor(s/3600)%24,Math.floor(s/60)%60,Math.floor(s)%60].map(v=>String(v).padStart(2,'0')).join(':'):'—';
+const clock=()=>new Date().toLocaleTimeString('en-GB',{hour12:false});
+function tile(i,v,unit,desc){
+ const el=$('val'+i);el.textContent=v;
+ if(unit&&v!=='—'){const tag=document.createElement('small');tag.textContent=unit;el.append(tag)}
+ set('desc'+i,desc);
+}
+function list(el,rows){
+ el.replaceChildren();
+ for(const [key,val] of rows){
+  const pair=document.createElement('div'),k=document.createElement('dt'),v=document.createElement('dd');
+  k.textContent=key;v.textContent=val;pair.append(k,v);el.append(pair);
+ }
+}
+function diskView(obj){
+ const el=$('disks');el.replaceChildren();
+ ['/mnt','/persist','/tmp'].forEach((key,i)=>{
+  const x=obj[key],a=document.createElement('div');a.className='disk';
+  const pct=x?.total?100*(1-x.available/x.total):null,unit=i===1?' KiB':' MiB',scale=i===1?1024:1048576;
+  const size=v=>n(v/scale,'',i===1?0:1);
+  a.innerHTML='<div class="spread"><span>'+key+'</span><span>'+(x?size(x.total-x.available)+' / '+size(x.total)+unit:'—')+'</span></div><div class="rail"><div style="width:'+(pct||0)+'%;background:'+(pct>90?colors[3]:colors[i])+'"></div></div><div class="desc">'+(x?size(x.available)+unit+' free · '+(i===2?'RAM disk':'JFFS2'):'Mount unavailable')+'</div>';
+  el.append(a);
+ });
+}
+function details(s){
+ const r=s.radio,m=s.memory_kib,w=s.net,g=s.driver,b=['Off','On'];
+ const cpu=c=>['busy','user','system','irq','softirq','wait','idle','steal'].map((k,i)=>[['Busy','User + nice','System','Hard IRQ','Soft IRQ','I/O wait','Idle','Steal'][i],n(c?.[k],'%',1)]);
+ const groups=[
+ ['Core 0',cpu(s.cpu.cpu0)],['Core 1',cpu(s.cpu.cpu1)],
+ ['Scheduling',[['Tasks',n(s.tasks)],['Runnable',n(s.runnable)],['Blocked',n(s.blocked)],['Forks',n(s.forks)],['Interrupts/s',n(s.irq_s)],['Context switches/s',n(s.ctxt_s)],['NET_RX softirqs/s',n(s.net_rx_softirq_s)],['NET_TX softirqs/s',n(s.net_tx_softirq_s)]]],
+ ['Memory · KiB',['MemTotal','MemAvailable','MemFree','Buffers','Cached','Dirty','Slab','SReclaimable','Shmem','SwapTotal','SwapFree'].map(k=>[k,n(m[k])])],
+ ['Station counters',[['Connected',duration(r.connected_s)],['Inactive',n(r.inactive_ms,' ms')],['Average signal',n(r.avg_dbm,' dBm')],['Beacon signal',n(r.beacon_dbm,' dBm')],['Received packets',n(r.rx_packets)],['Sent packets',n(r.tx_packets)],['Retries',n(r.tx_retries)],['Failures',n(r.tx_failed)],['Beacons',n(r.beacon_rx)],['Beacon losses',n(r.beacon_loss)],['Retries this interval',n(r.retries_delta)],['Failures this interval',n(r.failures_delta)],['Lost this interval',n(r.beacon_loss_delta)],['Other RX drops',n(r.rx_drop_misc)]]],
+ ['wlan0 totals',[['MTU',n(w.mtu)],...['rx','tx'].flatMap(dir=>['bytes','packets','errors','drops'].map(k=>[dir.toUpperCase()+' '+k,n(w[dir+'_'+k])]))]],
+ ['S31 radio policy',[['Legacy rate',n(g.legacy_mbps,' Mbps')],['Force legacy',b[g.data_6m]||'—'],['TX A-MSDU',b[g.tx_amsdu_advertised]||'—'],['EAPOL basic',b[g.eapol_basic]||'—'],['EAPOL submitted',n(g.eapol_basic_submitted)],['Legacy submitted',n(g.legacy_submitted)],['6 Mbps subset',n(g.data_6m_submitted)]]],
+ ['Hardware',[['Model',s.model||'—'],['Kernel',s.kernel],['Architecture',s.arch],['IP address',s.ip],['Temperature',n(div(s.temp_mc,1000),' °C',1)],['Sensor',s.temp_source||'—']]],
+ ['Control supervisor',[['Sample cost',n(s.collect_ms,' ms')],['Sample interval',n(div(s.interval_ms,1000),' s',1)],['Peak RSS',n(s.server_peak_kib,' KiB')],['CPU time so far',n(s.server_cpu_ms,' ms')],['Samples held',n(data.length)],['API version',n(s.schema)]]]
+ ];
+ const root=$('panels');root.replaceChildren();
+ for(const [title,rows] of groups){
+  const box=document.createElement('article'),h=document.createElement('h2'),dl=document.createElement('dl');box.className='card';h.textContent=title;list(dl,rows);box.append(h,dl);root.append(box)
+ }
+ set('raw',JSON.stringify(s,null,2));
+}
+const delta=(total,diff)=>n(total)+(good(diff)?'  (+'+n(diff)+')':'');
+function add(s){
+ if(s.schema!==1 || !good(s.sample_ms)) throw Error('Unsupported API');
+ if(last && s.sample_ms<last.sample_ms)data=[];
+ if(!last||s.sample_ms!==last.sample_ms){
+  data.push({t:s.sample_ms,label:clock(),a:s.cpu.cpu0?.busy,b:s.cpu.cpu1?.busy,c:s.cpu.all?.busy,
+   mem:div(s.memory_kib.MemAvailable,1024),sig:s.radio.dbm,rx:div(s.net.rx_Bps,1024),tx:div(s.net.tx_Bps,1024),irq:s.irq_s});
+  data=data.filter(d=>s.sample_ms-d.t<=600000).slice(-121);
+ }
+ last=s;
+ const r=s.radio,m=s.memory_kib,w=s.net,c=s.cpu.all;
+ set('hostname',s.hostname||'ESP32-S31');
+ set('identity',[s.model||s.arch,'Linux '+s.kernel,s.ip].join('   ·   '));
+ set('updated','Updated '+clock());
+ tile(0,n(c?.busy,'',1),'%',c?'Both cores':'Sampling…');
+ tile(1,n(div(m.MemAvailable,1024),'',1),'MiB','of '+n(div(m.MemTotal,1024),' MiB',1));
+ tile(2,n(r.dbm),'dBm',r.channel?'Channel '+r.channel:'wlan0');
+ tile(3,duration(s.uptime_s),'','Since boot');
+ set('link',w.carrier===1?'Link up':w.carrier===0?'Link down':'Unknown');
+ $('link').classList.toggle('warn',w.carrier!==1);
+ list($('wifi'),[['Frequency',n(r.mhz,' MHz')],['TX / RX PHY',n(div(r.tx_100kbps,10),'',1)+' / '+n(div(r.rx_100kbps,10),' Mbps',1)],['TX retries',delta(r.tx_retries,r.retries_delta)],['TX failed',delta(r.tx_failed,r.failures_delta)],['Beacon loss',delta(r.beacon_loss,r.beacon_loss_delta)],['Connected',duration(r.connected_s)]]);
+ diskView(s.storage);
+ list($('kernel'),[['Load 1 / 5 / 15 min',s.load?s.load.map(x=>n(x,'',2)).join(' / '):'—'],['Interrupts/s',n(s.irq_s)],['MAC IRQ/s',n(s.mac_irq_s)],['Other radio IRQ/s',n(s.radio_irq_s)],['Context switches/s',n(s.ctxt_s)],['Temperature',n(div(s.temp_mc,1000),' °C',1)]]);
+ set('cost','Collection '+n(s.collect_ms,' ms')+' · Peak RSS '+n(s.server_peak_kib,' KiB'));
+ $('save').disabled=false;
+ if(!$('overview').hidden) charts(); else if(!$('inspect').hidden) details(s);
+}
+function shape(points,col,id,H){
+ let line='',area='',first=null,prev=null,marks='';
+ function close(){
+  if(!prev)return;
+  area+=line.slice(first.i)+'L'+prev.x+' '+H+'L'+first.x+' '+H+'Z';
+  prev=null;
+ }
+ for(const p of points){
+  if(!good(p.y)){close();continue}
+  if(prev&&p.gap)close();
+  if(!prev)first={x:p.x,i:line.length};
+  line+=(prev?'L':'M')+p.x+' '+p.y;
+  prev=p;
+ }
+ if(prev)marks='<circle cx="'+prev.x+'" cy="'+prev.y+'" r="3" fill="'+col+'"/>';
+ close();
+ return '<defs><linearGradient id="'+id+'" x2="0" y2="1"><stop stop-color="'+col+'" stop-opacity=".21"/><stop offset="1" stop-color="'+col+'" stop-opacity="0"/></linearGradient></defs><path d="'+area+'" fill="url(#'+id+')"/><path d="'+line+'" fill="none" stroke="'+col+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'+marks;
+}
+function plot(id,series,unit){
+ const el=$(id),W=el.clientWidth,H=el.clientHeight-24,L=38,R=W-8;
+ if(W<100)return;
+ let peak=Math.max(1,...data.flatMap(p=>series.map(x=>p[x[0]]||0)));
+ const max=id==='cpu'?100:Math.pow(2,Math.ceil(Math.log2(peak)));
+ const end=data.at(-1).t,start=Math.min(data[0].t,end-60000),gap=Number($('pace').value)*2500;
+ const x=t=>L+(t-start)/(end-start)*(R-L);
+ let svg='',text=(a,b,s,anchor)=>'<text x="'+a+'" y="'+b+'" text-anchor="'+anchor+'" fill="#8c9fb0" font-family="monospace" font-size="10.5">'+s+'</text>';
+ for(let i=0;i<5;i++){
+  const y=8+(H-8)*i/4,v=max*(4-i)/4;
+  svg+='<path d="M'+L+' '+y+'H'+R+'" stroke="#283642" stroke-dasharray="3 4"/>'+text(L-6,y+3,+v.toFixed(2)+(id==='cpu'?'%':''),'end');
+  const secs=Math.round((end-start)*(4-i)/4000);
+  svg+=text(L+(R-L)*i/4,H+19,i===4?'now':'−'+secs+'s',i===0?'start':i===4?'end':'middle');
+ }
+ let lg='';
+ for(const [key,title,col] of series){
+  const pts=data.map((p,i)=>({x:+x(p.t).toFixed(1),y:good(p[key])?+(H-(H-8)*p[key]/max).toFixed(1):null,gap:i&&p.t-data[i-1].t>gap}));
+  svg+=shape(pts,col,'fill'+key,H);
+  lg+='<span><i class="dot" style="color:'+col+'"></i>'+title+' <b>'+n(data.at(-1)[key],unit,1)+'</b></span>';
+ }
+ if(!data.some(p=>series.some(([k])=>good(p[k])))) svg+=text((R+L)/2,H/2,id==='cpu'?'Waiting for second sample':'Waiting for wlan0 data','middle');
+ $(id+'legend').innerHTML=lg;
+ el.innerHTML=svg;
+ const tip=el.nextElementSibling;
+ tip.hidden=true;
+ el.onpointermove=e=>{
+  const px=e.clientX-el.getBoundingClientRect().left;
+  const p=data.reduce((best,item)=>Math.abs(x(item.t)-px)<Math.abs(x(best.t)-px)?item:best);
+  tip.textContent=p.label+'\n'+series.map(([k,title])=>title+'  '+n(p[k],unit||' KiB/s',1)).join('\n');
+  tip.hidden=false;tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,px+12))+'px';
+ };
+ el.onpointerleave=()=>tip.hidden=true;
+}
+function charts(){
+ if(!data.length)return;
+ plot('cpu',[['a','CPU 0',colors[0]],['b','CPU 1',colors[1]]],'%');
+ plot('net',[['rx','Receive',colors[2]],['tx','Transmit',colors[3]]],'');
+ ['c','mem','sig'].forEach((key,i)=>{
+  const el=$('mini'+i),values=data.slice(-25).map(v=>v[key]),nums=values.filter(good);
+  el.innerHTML='';if(nums.length<2||!el.clientWidth)return;
+  const hi=Math.max(...nums),lo=Math.min(...nums),w=el.clientWidth-6;
+  el.innerHTML=shape(values.map((v,k)=>({x:3+w*k/(values.length-1),y:!good(v)?null:hi===lo?18:27-21*(v-lo)/(hi-lo)})),colors[i],'miniFill'+i,34);
+ });
+ document.querySelector('.range').textContent=Math.round((data.at(-1).t-data[0].t)/1000)+'s history';
+}
+window.addEventListener('resize',()=>{if(!$('overview').hidden)charts()});
+function state(){
+ const label=paused?'Paused':failures?'Offline':last?'Demo':'Starting';
+ set('status',label);$('status').classList.toggle('warn',label!=='Live');
+ $('notice').hidden=!failures;
+ set('notice',failures?(last?'Connection lost. Showing the last sample. ':'Waiting for the SSH session. ')+(paused?'Updates paused.':'Retrying automatically.'):'');
+}
+async function poll(){
+ clearTimeout(timer);
+ if(paused||document.hidden||pending)return;
+ pending=true;
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);
+ try{
+  add(await rpc('status',{},controller.signal));failures=0;
+  await refreshTab();
+ }catch(e){failures++}
+ finally{
+  clearTimeout(timeout);pending=false;state();
+  if(!paused&&!document.hidden)timer=setTimeout(poll,Math.max(+$('pace').value,failures?10:0)*1000);
+ }
+}
+$('pace').onchange=poll;
+document.addEventListener('visibilitychange',poll);
+$('pause').onclick=()=>{
+ paused=!paused;$('pause').querySelector('span').textContent=paused?'Resume':'Pause';
+ $('pause').querySelector('path').setAttribute('d',paused?'M3 1L14 8L3 15Z':'M3 2h3v12H3zm7 0h3v12h-3z');state();poll();
+};
+$('save').onclick=()=>{
+ if(!last)return;
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(last,null,2)],{type:'application/json'}));a.download='s31-'+last.sample_ms+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+// Standalone preview only. The firmware page contains no synthetic samples.
+let tick=0;
+function fixture(i) {
+ const wave=(a,b,c)=>a+b*Math.sin(i*c);
+ function core(v){return {busy:v,user:1.8,system:v*.32,irq:v*.68-4.8,softirq:3,wait:0,idle:100-v,steal:0}}
+ const a=wave(51,7,.28)+Math.random()*8,b=wave(25,4,.39)+Math.random()*7;
+ const burst=(x)=>Math.round(2500+1200*Math.random()+70000*Math.pow(Math.max(0,Math.sin(i*.37+x)),7)+20000*Math.pow(Math.sin(i*.16-x),8));
+ const storage=(k,f)=>({total:k*1024,available:f*1024});
+ return {schema:1,hostname:'esp32-s31',model:'Waveshare ESP32-S31-Zero',arch:'riscv32',kernel:'6.18.0',ip:'192.0.2.18',
+   sample_ms:8200000+i*5000,uptime_s:8200+i*5,interval_ms:5000,collect_ms:68,
+   cpu:{all:core((a+b)/2),cpu0:core(a),cpu1:core(b)},
+   memory_kib:{MemTotal:31232,MemAvailable:Math.round(wave(21810,67,.52)),MemFree:13204,Cached:7920,Slab:3700,Dirty:0,Buffers:32,Shmem:88,SwapTotal:0,SwapFree:0,SReclaimable:654},
+   irq_s:190+i%13,mac_irq_s:176+i%13,radio_irq_s:7,ctxt_s:292,load:[.60,.72,.58],tasks:58,runnable:1,blocked:0,forks:510,
+   net_rx_softirq_s:4,net_tx_softirq_s:0,server_peak_kib:260,server_cpu_ms:250+i*10,
+   net:{interface:'wlan0',carrier:1,rx_Bps:burst(0),tx_Bps:burst(1)*.45,mtu:1500,rx_packets:17502+i*115,tx_packets:7833+i*61,tx_bytes:6032500+36000*i,rx_bytes:12030455+102400*i,rx_errors:0,tx_errors:0,rx_drops:14,tx_drops:0},
+   radio:{station_data:true,channel:11,mhz:2462,dbm:Math.round(wave(-59,2,.52)),avg_dbm:-59,beacon_dbm:-60,rx_100kbps:774,tx_100kbps:120,retries_delta:1,failures_delta:0,beacon_loss_delta:0,tx_retries:100+i,tx_failed:2,connected_s:8010+i*5,inactive_ms:35,rx_packets:38100+i*130,tx_packets:7968+i*74,beacon_loss:6,beacon_rx:74900+i*49,rx_drop_misc:3},
+   storage:{'/mnt':storage(10880,10282),'/persist':storage(520,396),'/tmp':storage(15616,14850)},
+   driver:{legacy_mbps:12,data_6m:1,eapol_basic:1,eapol_basic_submitted:3,tx_amsdu_advertised:0,legacy_submitted:7814+i*50,data_6m_submitted:9},
+   temp_mc:null,temp_source:''};
+}
+for(;tick<90;tick++){
+ const original=clock;
+ const row=fixture(tick);
+ data.push({t:row.sample_ms,label:new Date(Date.now()-5000*(90-tick)).toLocaleTimeString('en-GB',{hour12:false}),
+ a:row.cpu.cpu0.busy,b:row.cpu.cpu1.busy,c:row.cpu.all.busy,mem:row.memory_kib.MemAvailable/1024,sig:row.radio.dbm,
+ rx:row.net.rx_Bps/1024,tx:row.net.tx_Bps/1024,irq:row.irq_s});
+}
+
+poll();
+</script></body></html>
