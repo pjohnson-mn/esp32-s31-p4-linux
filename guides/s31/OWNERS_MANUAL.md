@@ -1,10 +1,10 @@
 # ESP32-S31-Zero owner’s manual
 
-**Waveshare N32R32 · Linux 6.18 · RC1 · 30 December 2026**
+**Waveshare N32R32 · Linux 6.18 · RC1 · 31 December 2026**
 
 For the 32 MiB flash / 32 MiB PSRAM board running `s31-n32r32-v0.1.0-rc1` with split Python storage. The examples assume a working installation. The three 16 MB boards need a separate layout check before deployment.
 
-[Connect](#connect) · [Wi-Fi](#wi-fi) · [Network time](#network-time) · [Status tools](#status-tools) · [Upload and run](#upload-and-run) · [Storage](#storage) · [Recovery](#recovery) · [Native C](#native-c) · [Web dashboard](#web-dashboard) · [Control Center](#control-center) · [Boot setup](#start-ntp-and-control-center-at-boot) · [Python boot test](#test-a-python-app-at-boot) · [Hardware discovery](#hardware-discovery)
+[Connect](#connect) · [Wi-Fi](#wi-fi) · [Network time](#network-time) · [Status tools](#status-tools) · [Upload and run](#upload-and-run) · [Storage](#storage) · [Recovery](#recovery) · [Native C](#native-c) · [TinyStories](#tinystories-and-story-lab) · [Web dashboard](#web-dashboard) · [Control Center](#control-center) · [Boot setup](#start-ntp-and-control-center-at-boot) · [Python boot test](#test-a-python-app-at-boot) · [Hardware discovery](#hardware-discovery)
 
 **Public edition.** Use your board’s current address and replace `YOUR_WINDOWS_USER` with your own Windows profile folder. The `192.0.2.x` addresses are examples. For the repository versions of the dashboard and Control Center, use their folders under `scripts/helpers/` in place of extracted ZIPs. Run each build from its own folder. See [the field guide](NOOB_S31_LINUX.md) and [hardware checklist](S31-TODO.md).
 
@@ -419,6 +419,16 @@ The uploader transfers bytes and creates a private file. Repeat `chmod 700` afte
 
 **Verified on the N32R32** · The native binary ran over SSH and returned five readings. The Python upload and watch command also passed. Continuous mode for the native binary remains untested on the board.
 
+## TinyStories and Story Lab
+
+[Choose an app](../../apps/README.md) and follow its PowerShell instructions from the repository root. All three run inference on the S31.
+
+- [TinyStories CLI](../../apps/s31-stories/) sends one request over SSH. Expect `generated=40` and `PASS` on the default test. The executable runs from RAM and is normally removed on exit.
+- [Story Lab on the PC](../../apps/s31-story-lab/) uses a private browser link and a persistent SSH connection. Press Ctrl+C in the launcher to end it.
+- [Story Lab on the S31](../../apps/s31-story-board/) installs `/mnt/apps/s31story` and serves plain HTTP on port 8081 without authentication. Anyone who can reach the port can generate or stop a story. Use a trusted network. Close PowerShell after install. The executable persists, and [automatic startup through Control Center](../../apps/s31-story-board/#optional-control-center-management-and-boot) is optional.
+
+For standalone operation, use [the management commands](../../apps/s31-story-board/#manage-from-powershell) to check status, stop, start or remove the app. The [live metrics](../../apps/s31-story-board/#live-measurements) include CPU, memory and generation timings. The CLI has been tested on hardware. Both web versions await physical validation.
+
 ## Web dashboard
 
 The `s31-dashboard.zip` package adds a read-only HTTP server to the N32R32. The S31 samples counters and your browser renders the graphs. Application files survive a normal reboot. Start the process again after reboot. This version leaves the boot scripts unchanged.
@@ -729,4 +739,3 @@ The standalone command saves the report in the current PC folder. Check the mode
 ---
 
 For firmware history, image layout, recovery experiments and performance measurements, see `NOOB_S31_LINUX.md`. Keep passwords, private keys and flash backups out of shared logs.
-

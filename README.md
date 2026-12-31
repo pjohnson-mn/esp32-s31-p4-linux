@@ -22,7 +22,7 @@ What I did: pointed the thing at problems, flashed real hardware, read the logs,
 
 ## What this fork adds
 
-Everything below was exercised on one Waveshare ESP32-S31-Zero N32R32, firmware tag `s31-n32r32-v0.1.0-rc1`.
+The following firmware features were exercised on one Waveshare ESP32-S31-Zero N32R32, firmware tag `s31-n32r32-v0.1.0-rc1`.
 
 - **Stable Wi-Fi** from six driver patches, with a 12 Mbps default and a 6 Mbps recovery setting.
 - **Both cores** running Linux 6.18 SMP, with Python 3.14 on board.
@@ -30,6 +30,10 @@ Everything below was exercised on one Waveshare ESP32-S31-Zero N32R32, firmware 
 - **Password SSH** and an uploader that verifies checksums.
 - **Control Center**: a browser UI to watch the board, run scripts and read logs.
 - **A read-only web dashboard** on port 8080.
+
+## Apps
+
+[Browse the S31 apps](./apps/README.md) for runnable examples, source and setup instructions. The [TinyStories command-line test](./apps/s31-stories/) generated 40 tokens on the N32R32 in 2.676 seconds. For live graphs and adjustable sampling, run [Story Lab directly on the board](./apps/s31-story-board/) or [serve the UI from your PC](./apps/s31-story-lab/). Both versions run inference on the S31.
 
 ## Control Center
 
@@ -129,6 +133,7 @@ The S31-Zero N32R32 needs extra steps and a patched branch. See the [NOOB guide]
 | [Owner's manual](./guides/s31/OWNERS_MANUAL.md) | Daily use: connect, Wi-Fi, upload and run scripts, storage, recovery, dashboard, Control Center |
 | [NOOB S31 Linux](./guides/s31/NOOB_S31_LINUX.md) | The long field guide: build, flash, Wi-Fi fixes, benchmarks and the running lab log |
 | [Hardware checklist](./guides/s31/S31-TODO.md) | What has and has not been validated on the board |
+| [Apps](./apps/README.md) | TinyStories, both Story Lab interfaces and links to the earlier example apps |
 | [Helper scripts](./scripts/helpers/README.md) | Upload, dashboard, Control Center and benchmark tools |
 
 Quick health check on the board:

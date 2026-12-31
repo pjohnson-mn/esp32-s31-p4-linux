@@ -1,0 +1,15 @@
+*.py text eol=lf
+*.sh text eol=lf
+*.c text eol=lf
+*.h text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.svg text eol=lf
+SHA256SUMS text eol=lf
+*.bin binary
+*.zip binary
+*.png binary
+s31story binary
+storylab binary
+s31stories binary

@@ -1,6 +1,15 @@
 # S31 project checklist
 
-Waveshare ESP32-S31-Zero N32R32 · Linux 6.18 RC1 · 30 December 2026
+Waveshare ESP32-S31-Zero N32R32 · Linux 6.18 RC1 · 31 December 2026
+
+## [TinyStories and Story Lab](../../apps/README.md)
+
+- [x] Run both CLI stories on the N32R32. The 40-token default matched the reference. The 96-token robot story matched a seeded emulator replay.
+- [x] Verify the browser apps under RV32 emulation, including streaming, Stop, repeated requests and phone layouts. Test standalone deployment with simulated board storage.
+- [ ] Check RAM before and after the CLI run and confirm temporary file cleanup.
+- [ ] Check the PC-hosted interface on RC1, including repeated generation and cleanup after Ctrl+C.
+- [ ] Verify board hosting on port 8081 after closing PowerShell. Test from another device and compare app CPU, core activity, memory and throughput with the CLI.
+- [ ] If using Control Center, stop the standalone copy first. Verify managed startup and reboot behavior.
 
 ## Current focus · Persistent startup
 

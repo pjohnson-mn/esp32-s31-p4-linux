@@ -1,6 +1,6 @@
 # NOOB S31 Linux
 
-A running field guide for the Waveshare ESP32-S31-Zero and the GrieferPig Linux port. Last updated **2026-12-30**. This records one lab setup. Results on the other boards are still open.
+A running field guide for the Waveshare ESP32-S31-Zero and the GrieferPig Linux port. Last updated **2026-12-31**. This records one lab setup. Results on the other boards are still open.
 
 **Public edition.** Names, network identifiers and machine-specific paths have been redacted. Replace `YOUR_WINDOWS_USER`, `REDACTED_BACKUP_FOLDER` and `REDACTED_HOME_SSID` locally. Addresses in `192.0.2.0/24` are examples. `S31-Channel-Test` is the disposable network defined by the example sketch. Use [the owner’s manual](OWNERS_MANUAL.md) for normal operation and [the checklist](S31-TODO.md) to track hardware validation.
 
@@ -1321,6 +1321,19 @@ dmesg | grep -Ei 'radio core|TX BA|retirement failed|hardware restart|TX_AMSDU'
 Two optional experiments were prepared separately. `s31-boot-trace.patch` instruments rcS and writes `/run/s31-boot.log`. `s31-wlan-autoup.patch` adds `S39wlan0` ahead of networking and writes `/run/s31-wlan0.log`. Neither is counted among the six confirmed kernel patches. Deployment and results remain unverified.
 
 ## 8. Next test and running log
+
+### TinyStories and Story Lab
+
+The [apps directory](../../apps/README.md) contains three independent ways to run TinyStories on RC1. For a quick hardware check, use the [PowerShell CLI](../../apps/s31-stories/). It uploads a temporary file to RAM and checks the default output automatically. You can leave the firmware and startup hooks alone.
+
+| Physical N32R32 test | Prompt tokens | New tokens | First token | Total | Decode rate |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Lily, greedy | 5 | 40 | 236 ms | 2.676 s | 15.98 tokens/s |
+| Little robot, seed 2236182566 | 12 | 96 | 418 ms | 6.271 s | 16.23 tokens/s |
+
+The CLI ran under UID 61031. Times exclude SSH login and upload. Decode rate excludes the first generated token. The default run matched the reference, and replaying the robot seed under RV32 emulation produced the same story. These are individual measurements with different prompts and settings.
+
+For the next hardware test, follow [Story Lab on the S31](../../apps/s31-story-board/). Close PowerShell after installation, open port 8081 and try both examples. Record app and per-core CPU, available RAM, current and peak RSS, first-token latency and decode rate. The [PC-hosted version](../../apps/s31-story-lab/) is another option if you want to keep the web page on localhost. Both web builds have passed emulator tests. Check the [hardware checklist](S31-TODO.md) for outstanding board tests.
 
 ### First Control Center run
 

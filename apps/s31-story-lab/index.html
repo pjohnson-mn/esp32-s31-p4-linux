@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Story Lab · ESP32-S31</title>
+<link rel="stylesheet" href="/lab.css"><link rel="icon" href="/robot.svg"><script defer src="/lab.js"></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="sliders" viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 18h10m4 0h4M3 12h1m4 0h13"/><circle cx="11" cy="6" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></symbol>
+<symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 1 7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6q-4-3-10-1v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16q-1 0-1-2V5q0-2 2-2h9q2 0 2 2"/></symbol>
+<symbol id="i-clear" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1.5 15h11L19 6M10 10v7m4-7v7"/></symbol>
+<symbol id="wave" viewBox="0 0 24 24"><path d="M1.5 12H7l3-9 4 18 3-9h5.5"/></symbol>
+<symbol id="go" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4Q5 1 8 3L21 11Q23 12 21 13L8 21Q5 23 5 20Z"/></symbol>
+<symbol id="halt" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" fill="currentColor"/></symbol>
+</defs></svg>
+<header><div class="row wrap top">
+<div class="brand row"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#f65d32"/><path d="M8 12q6-1 11 3v16q-5-4-11-3ZM32 12q-6-1-11 3v16q5-4 11-3Z" fill="white"/><path fill="white" d="m20 4 1.5 4L26 9.5 21.5 11 20 14l-1.5-3L14 9.5 18.5 8Z"/></svg>Story Lab</div>
+<span class="model">TinyStories <b>260K</b></span>
+<div class="row online" id="link"><i></i><span id="network">Connecting</span></div>
+</div></header>
+<main class="wrap">
+<div id="error" role="alert" hidden></div>
+<form id="setup" class="card" autocomplete="off">
+<div class="row section"><h2><svg><use href="#sliders"/></svg>Generation</h2><button id="reset" class="ghost" type="button"><svg><use href="#i-reset"/></svg>Reset</button></div>
+<fieldset id="params">
+<div class="row"><label for="prompt">Prompt</label><select id="examples" aria-label="Choose a prompt and its settings"><option value="">Examples</option><option value="robot">Little robot</option><option value="lily">Lily · 40-token test</option><option value="free">Tiny computer</option></select></div>
+<textarea id="prompt" rows="3" maxlength="160" placeholder="Once upon a time…" spellcheck="false">Once upon a time, a little robot</textarea>
+<div class="row hint"><span>Single line · ASCII</span><span id="chars"></span></div>
+<div class="tune"><div class="row"><label for="limit">Max new tokens</label><input type="number" id="limit" min="1" max="256" value="96" required></div><input type="range" aria-label="Maximum token slider" id="limitSlide" min="1" max="256" value="96"></div>
+<div class="row modes"><button type="button" id="sample" aria-pressed="true">Sample</button><button type="button" id="greedy" aria-pressed="false">Greedy</button></div>
+<div class="tune"><div class="row"><label for="temp">Temperature</label><input type="number" id="temp" min=".05" max="2" step=".01" value="0.80" required></div><input aria-label="Temperature slider" type="range" id="tempSlide" min=".05" step=".01" max="2" value=".8"></div>
+<div class="tune"><div class="row"><label for="k">Top K</label><input type="number" id="k" min="1" max="64" value="12" required></div><input type="range" aria-label="Top K slider" id="kSlide" min="1" max="64" value="12"></div>
+<div class="row seed"><label for="seed">Seed</label><label class="rand"><input type="checkbox" id="random" checked>Random</label></div>
+<input type="text" id="seed" inputmode="numeric" maxlength="10" pattern="[0-9]{1,10}" required placeholder="New seed each run" disabled>
+</fieldset>
+<button id="generate" type="submit" disabled><svg><use id="action" href="#go"/></svg><span id="verb">Generate</span></button>
+</form>
+<div class="results">
+<section class="card output">
+<div class="row section"><h2><svg><use href="#book"/></svg>Story</h2>
+<div class="row tools"><button class="ghost" id="copy" disabled><svg><use href="#i-copy"/></svg><span>Copy</span></button><button class="ghost" id="clear" disabled><svg><use href="#i-clear"/></svg>Clear</button></div></div>
+<div id="empty"><img src="/robot.svg" alt=""><h1>Ready when you are.</h1><p>Give the S31 a few words to get started.</p></div>
+<div id="story" tabindex="0" aria-label="Generated story" hidden><span id="prefix"></span><span id="words"></span></div>
+<div class="row meta"><span role="status" id="state">Idle</span><span id="details">No story history</span></div>
+</section>
+<section class="card stats">
+<div class="row section"><h2><svg><use href="#wave"/></svg>Live metrics</h2><span class="timing">Board time</span></div>
+<div class="numbers">
+<div><span>Tokens / sec</span><strong id="rate">—</strong></div>
+<div><span>Generated</span><strong id="count">0</strong><small id="max"> / 96</small></div>
+<div><span>First token</span><strong id="first">—</strong><small> ms</small></div>
+<div><span>Elapsed</span><strong id="elapsed">—</strong><small> s</small></div>
+</div>
+<canvas id="graph" aria-label="Recent decoding speed by generated token"></canvas>
+<div class="row legend"><span>Decode speed · 8-token window</span><span id="axis">tokens/s</span></div>
+</section>
+</div>
+</main>
+<footer class="wrap row"><span>ESP32-S31 &nbsp; / &nbsp; RV32 &nbsp; / &nbsp; <span id="uid">—</span></span><span>Local inference &nbsp;·&nbsp; SSH</span></footer>
+</body></html>
