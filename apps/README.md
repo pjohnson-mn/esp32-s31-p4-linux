@@ -1,10 +1,11 @@
 # ESP32-S31 apps
 
-These apps target the **Waveshare ESP32-S31-Zero N32R32 running RC1 Linux**. Use Control Center to manage scripts, or pick one of three TinyStories interfaces. All three run inference on the S31.
+These apps target the **Waveshare ESP32-S31-Zero N32R32 running RC1 Linux**. Use Control Center to manage scripts or the telemetry dashboard to monitor the board. The three TinyStories apps all run inference on the S31.
 
 | App and instructions | Where to use it | What stays on the board | Validation |
 | --- | --- | --- | --- |
 | [Control Center](s31-control/) | Manage Python and shell apps from a private PC browser page over SSH. | Supervisor, scripts and policies on flash. Logs in RAM. Optional startup at boot. | Supervisor and Python heartbeat tested on an N32R32 |
+| [Telemetry dashboard](s31-dashboard/) | View read-only metrics from one allowed IPv4 address on port 8080. | Executable and compressed page on flash. Start again after reboot. | Tested on an N32R32 and a Linux host |
 | [Story Lab on the S31](s31-story-board/) | Open port 8081 in a browser on your network. The PC can shut down after installation. | One executable in `/mnt/apps`. Optional startup through Control Center. | RV32 emulation and browser tests |
 | [Story Lab on the PC](s31-story-lab/) | Use a private browser page on the PC. Leave the SSH launcher open. | A temporary copy in RAM while the launcher runs | RV32 emulation and browser tests |
 | [TinyStories CLI](s31-stories/) | Generate one story from PowerShell or check the reference output. | A temporary copy in RAM for one run | Tested on an N32R32 |
@@ -32,7 +33,7 @@ Set-Location .\esp32-s31-p4-linux
 
 You need a working [SSH connection with a verified host key](../guides/s31/OWNERS_MANUAL.md#windows-ssh), Windows OpenSSH and Python 3.9 or newer. Each app’s instructions start at the repository root. They use the existing `s31-tools` Python environment. If you use another Python installation, set `$py` to that interpreter. No pip packages, submodules or firmware build are needed to run the supplied binaries.
 
-Keep each folder intact. Control Center needs the RC1 compiler in Debian WSL for the first install. If the supervisor is already installed, [reconnect without rebuilding](s31-control/README.md#install-and-launch).
+Keep each folder intact. Control Center and the telemetry dashboard need the RC1 compiler in Debian WSL for the first install. If the supervisor is already installed, [reconnect without rebuilding](s31-control/README.md#install-and-launch).
 
 Each TinyStories folder includes its launcher, prebuilt RV32 executable, checksum, source, model, tokenizer, license and rebuild instructions. Only the executable goes to the board. The two browser apps also include a screenshot from emulation.
 
@@ -40,7 +41,6 @@ Each TinyStories folder includes its launcher, prebuilt RV32 executable, checksu
 
 | Project | Start here |
 | --- | --- |
-| [Telemetry dashboard](../scripts/helpers/s31-dashboard/) | [Serve read-only board metrics on port 8080](../guides/s31/OWNERS_MANUAL.md#web-dashboard) |
 | [Heartbeat and memory examples](s31-control/examples/) | [Import an example and test automatic startup](../guides/s31/OWNERS_MANUAL.md#test-a-python-app-at-boot) |
 | [Native system monitor](../scripts/helpers/s31mon.c) | [Build and run the native monitor](../guides/s31/OWNERS_MANUAL.md#native-c) |
 

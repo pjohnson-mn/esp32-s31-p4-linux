@@ -4,7 +4,7 @@ A running field guide for the Waveshare ESP32-S31-Zero and the GrieferPig Linux 
 
 **Public edition.** Names, network identifiers and machine-specific paths have been redacted. Replace `YOUR_WINDOWS_USER`, `REDACTED_BACKUP_FOLDER` and `REDACTED_HOME_SSID` locally. Addresses in `192.0.2.0/24` are examples. `S31-Channel-Test` is the disposable network defined by the example sketch. Use [the owner’s manual](OWNERS_MANUAL.md) for normal operation and [the checklist](S31-TODO.md) to track hardware validation.
 
-**Using the repository copy.** Find [Control Center](../../apps/s31-control/) and the story apps in `apps/`. Boot and diagnostic helpers live in `scripts/helpers/`. Keep each application folder intact. For instructions that assume an extracted ZIP, work from the matching application folder and skip extraction. The RC1 firmware reference is tag `s31-n32r32-v0.1.0-rc1`. These notes include historical flash and recovery experiments for a single board. Do not replay those steps on a working installation. The public comparison and migration tools require private paths and a separately verified backup digest. Board-specific writes also require the expected device identity. Keep these settings outside Git.
+**Using the repository copy.** Find [Control Center](../../apps/s31-control/), the [telemetry dashboard](../../apps/s31-dashboard/) and the story apps in `apps/`. Boot and diagnostic helpers live in `scripts/helpers/`. Keep each application folder intact. For instructions that assume an extracted ZIP, work from the matching application folder and skip extraction. The RC1 firmware reference is tag `s31-n32r32-v0.1.0-rc1`. These notes include historical flash and recovery experiments for a single board. Do not replay those steps on a working installation. The public comparison and migration tools require private paths and a separately verified backup digest. Board-specific writes also require the expected device identity. Keep these settings outside Git.
 
 **Working N32R32 baseline · December 29, 2026.** [REDACTED] confirmed the local firmware backup, commit, tag and push to the personal fork for `s31-n32r32-v0.1.0-rc1`. JFFS2 storage passed a write and remount test with 10.1 MiB available. The board mounts storage at /mnt on reboot and Python read a persistent file there. The [Windows SSH upload](#upload-from-windows-over-ssh) passed and Python watch mode ran on the board. See `OWNERS_MANUAL.md` for everyday commands and recovery. The Waveshare ESP32-S31-Zero boots the split Linux image and runs Python 3.14.6. [REDACTED] reported that the routed ping, Wi-Fi reconnection after reboot and password SSH login from Windows all worked. Keep the six functional Wi-Fi patches, both Linux cores, 12 Mbps legacy TX and MTU 1500. The 6 Mbps recovery setting remains available. Leave the optional MAC shortcut and statistics off. See [first split boot](#first-split-boot-on-the-n32r32) and [save the working build](#save-the-working-build).
 
@@ -1334,6 +1334,20 @@ The [apps directory](../../apps/README.md) contains three independent ways to ru
 The CLI ran under UID 61031. Times exclude SSH login and upload. Decode rate excludes the first generated token. The default run matched the reference, and replaying the robot seed under RV32 emulation produced the same story. These are individual measurements with different prompts and settings.
 
 For the next hardware test, follow [Story Lab on the S31](../../apps/s31-story-board/). Close PowerShell after installation, open port 8081 and try both examples. Record app and per-core CPU, available RAM, current and peak RSS, first-token latency and decode rate. The [PC-hosted version](../../apps/s31-story-lab/) is another option if you want to keep the web page on localhost. Both web builds have passed emulator tests. Check the [hardware checklist](S31-TODO.md) for outstanding board tests.
+
+### Read-only telemetry on port 8080
+
+The S31 serves the web page itself. For a first install, follow the [build and upload instructions](../../apps/s31-dashboard/README.md#install-from-powershell). You can run this dashboard independently of Control Center.
+
+**Already installed?** In PowerShell at the checkout root, check the server before starting it.
+
+```powershell
+$Board = Read-Host "Current S31 IPv4 address"
+$py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
+& $py .\apps\s31-dashboard\deploy.py $Board --action status
+```
+
+If it prints `Dashboard stopped`, run `& $py .\apps\s31-dashboard\deploy.py $Board --action start`. If it prints a PID, skip that step. Run `Start-Process "http://${Board}:8080/"` on the allowed PC. The files survive a reboot, but the server needs to be started again. See the [owner’s manual](OWNERS_MANUAL.md#web-dashboard) to change viewers, stop the server or measure CPU use.
 
 ### First Control Center run
 

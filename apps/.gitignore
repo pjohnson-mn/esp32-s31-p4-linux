@@ -11,3 +11,7 @@ __pycache__/
 /s31-control/s31-hardware-*.json
 /apps.png
 /hardware.png
+
+# Telemetry server and compressed web page
+/s31-dashboard/dist/
+/s31-dashboard/host-test/

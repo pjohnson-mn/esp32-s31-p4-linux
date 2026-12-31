@@ -40,6 +40,7 @@ Waveshare ESP32-S31-Zero N32R32 · Linux 6.18 RC1 · 31 December 2026
 
 ## CPU and connectivity
 
+- [x] Move the [telemetry dashboard](../../apps/s31-dashboard/) into the app catalog. Verify both build paths, HTTP, JSON and browser controls on a Linux host.
 - [x] Identify the Control Center idle loop and verify the corrected supervisor sleeps after disconnect. The board showed 0% in the sampled rows.
 - [x] Confirm the Windows watcher can use ping and SSH while port 8080 is closed. Confirm NTP synchronized once.
 - [x] Record the connected 36.45% baseline and the separate dashboard measurements in section 6 of the Noob Guide.

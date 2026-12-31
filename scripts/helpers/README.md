@@ -4,7 +4,7 @@ These tools accompany the [field guide](../../guides/s31/NOOB_S31_LINUX.md), [ow
 
 ## Windows quick start
 
-Use a working SSH connection with a verified host key. From this directory in PowerShell, choose the command for the task. For the Control Center build you need the RC1 cross-compiler in Debian WSL. Keep the full checkout together. The Control Center commands here use [apps/s31-control](../../apps/s31-control/). The three PowerShell wrappers collect commands previously shown inline.
+Use a working SSH connection with a verified host key. From this directory in PowerShell, choose the command for the task. For Control Center and telemetry dashboard builds you need the RC1 cross-compiler in Debian WSL. Keep the full checkout together. The Control Center commands here use [apps/s31-control](../../apps/s31-control/). The three PowerShell wrappers collect commands previously shown inline.
 
 ```powershell
 $Board = Read-Host "Current S31 IPv4 address"
@@ -43,7 +43,7 @@ Stop the watcher and pause browser polling before measuring CPU. Run the two mea
 | Files | Environment and purpose |
 | --- | --- |
 | [s31-control](../../apps/s31-control/) | Windows launcher, Linux C supervisor, browser UI, sample apps, read-only discovery and host tests |
-| [s31-dashboard](s31-dashboard/) | Original read-only port 8080 server and installer |
+| [s31-dashboard](../../apps/s31-dashboard/) | Original read-only port 8080 server and installer |
 | `s31-put.py`, `sensor.py`, `s31mon.c` | SSH upload from the PC, Python monitor on the S31, native monitor built with the matching cross-compiler |
 | `s31-lab.sh`, `s31-layout.py`, `s31-daily.py`, `s31-size.py`, `s31-split.py` | Linux or WSL lab setup, layout inspection, build, sizing and split-image preparation. See the individual source headers and field guide for the required working directory. |
 | `s31-bench.py`, `s31-throughput.py`, `s31-tx-check.py`, `s31-tx-sweep.py`, `s31-cpu.py`, `s31-irq.py`, `s31-ps.py`, `s31-state.py` | PC benchmark helpers. Run one at a time on a trusted LAN. Some tests interrupt Wi-Fi or change temporary settings. Keep serial access. |

@@ -29,7 +29,7 @@ The following firmware features were exercised on one Waveshare ESP32-S31-Zero N
 - **Split storage** with a writable JFFS2 `/mnt` (about 10 MiB free) for your own scripts and programs.
 - **Password SSH** and an uploader that verifies checksums.
 - **Control Center**: a browser UI to watch the board, run scripts and read logs.
-- **A read-only web dashboard** on port 8080.
+- [**A read-only web dashboard**](./apps/s31-dashboard/) on port 8080.
 
 ## Apps
 
@@ -133,7 +133,7 @@ The S31-Zero N32R32 needs extra steps and a patched branch. See the [NOOB guide]
 | [Owner's manual](./guides/s31/OWNERS_MANUAL.md) | Daily use: connect, Wi-Fi, upload and run scripts, storage, recovery, dashboard, Control Center |
 | [NOOB S31 Linux](./guides/s31/NOOB_S31_LINUX.md) | The long field guide: build, flash, Wi-Fi fixes, benchmarks and the running lab log |
 | [Hardware checklist](./guides/s31/S31-TODO.md) | What has and has not been validated on the board |
-| [Apps](./apps/README.md) | Control Center, TinyStories, both Story Lab interfaces and example apps |
+| [Apps](./apps/README.md) | Control Center, the telemetry dashboard, TinyStories, both Story Lab interfaces and example apps |
 | [Helper scripts](./scripts/helpers/README.md) | Upload, dashboard, Control Center and benchmark tools |
 
 Quick health check on the board:

@@ -6,7 +6,7 @@ For the 32 MiB flash / 32 MiB PSRAM board running `s31-n32r32-v0.1.0-rc1` with s
 
 [Connect](#connect) · [Wi-Fi](#wi-fi) · [Network time](#network-time) · [Status tools](#status-tools) · [Upload and run](#upload-and-run) · [Storage](#storage) · [Recovery](#recovery) · [Native C](#native-c) · [TinyStories](#tinystories-and-story-lab) · [Web dashboard](#web-dashboard) · [Control Center](#control-center) · [Boot setup](#start-ntp-and-control-center-at-boot) · [Python boot test](#test-a-python-app-at-boot) · [Hardware discovery](#hardware-discovery)
 
-**Public edition.** Use your board’s current address and replace `YOUR_WINDOWS_USER` with your own Windows profile folder. The `192.0.2.x` addresses are examples. Use [apps/s31-control](../../apps/s31-control/) for Control Center and [scripts/helpers/s31-dashboard](../../scripts/helpers/s31-dashboard/) for the read-only dashboard. Run each build from its own folder. See [the field guide](NOOB_S31_LINUX.md) and [hardware checklist](S31-TODO.md).
+**Public edition.** Use your board’s current address and replace `YOUR_WINDOWS_USER` with your own Windows profile folder. The `192.0.2.x` addresses are examples. Use [apps/s31-control](../../apps/s31-control/) for Control Center and [apps/s31-dashboard](../../apps/s31-dashboard/) for the read-only dashboard. Run each build from its own folder. See [the field guide](NOOB_S31_LINUX.md) and [hardware checklist](S31-TODO.md).
 
 ## Quick reference
 
@@ -431,16 +431,16 @@ For standalone operation, use [the management commands](../../apps/s31-story-boa
 
 ## Web dashboard
 
-The `s31-dashboard.zip` package adds a read-only HTTP server to the N32R32. The S31 samples counters and your browser renders the graphs. Application files survive a normal reboot. Start the process again after reboot. This version leaves the boot scripts unchanged.
+The [telemetry dashboard](../../apps/s31-dashboard/) adds a read-only HTTP server to the N32R32. The S31 samples counters and your browser renders the graphs. Application files survive a normal reboot. Start the process again after reboot. This version leaves the boot scripts unchanged.
+
+**Already installed?** [Check the server status](#manage-the-server) before starting another copy. The folder move requires no changes on the S31. The old `scripts/helpers/s31-dashboard/deploy.py` command still works in a full checkout.
 
 ### Install from PowerShell
 
-Save `s31-dashboard.zip` in Windows Downloads. Use a PC that can already SSH to the board. Check `s31-status` for the address. These examples assume Debian WSL with the existing RC1 cross-compiler. If this is the first SSH connection from this PC, verify the fingerprint over USB before accepting it.
+Start at the checkout root on a PC that can SSH to the board. Confirm [storage](../../guides/s31/OWNERS_MANUAL.md#storage) is mounted at `/mnt`. Check `s31-status` for the address. These examples assume Debian WSL with the existing RC1 cross-compiler. If this is the first SSH connection from this PC, verify the fingerprint over USB before accepting it.
 
 ```powershell
-Set-Location "$HOME\Downloads"
-Expand-Archive .\s31-dashboard.zip -DestinationPath .
-Set-Location .\s31-dashboard
+Set-Location .\apps\s31-dashboard
 $Board = Read-Host "Current S31 IPv4 address"
 $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 wsl.exe -d Debian -- bash ./build.sh
@@ -449,9 +449,9 @@ if ($LASTEXITCODE -eq 0) {
 }
 ```
 
-The archive already contains the `s31-dashboard` directory. Extract it once. The build checks the executable architecture and produces the binary and compressed page under `dist`. The installer uses two checksum-verified transfers and a separate SSH launch. Expect up to three password prompts. Wait for `Health check passed`.
+The build checks the executable architecture and produces the binary and compressed page under `dist`. The installer uses two checksum-verified transfers and a separate SSH launch. Expect up to three password prompts. Wait for `Health check passed`.
 
-Open **http://192.0.2.18:8080/** from the same PC. Substitute the current IP if needed. The dashboard uses plain HTTP without a login. It binds to the board address and accepts one source IPv4 address, normally the one seen by SSH. Use a trusted LAN. Keep port 8080 private and limit firewall rules to the intended viewer and board. For networks with NAT, other clients may share a source address.
+On the same PC, run `Start-Process "http://${Board}:8080/"`. The dashboard uses plain HTTP without a login. It binds to the board address and accepts one source IPv4 address, normally the one seen by SSH. Use a trusted LAN. Keep port 8080 private and limit firewall rules to the intended viewer and board. For networks with NAT, other clients may share a source address.
 
 ### Read the dashboard
 
@@ -486,14 +486,16 @@ This estimates CPU time charged directly to the process. It excludes separate wo
 
 ### Manage the server
 
-**PowerShell** · Reopen the package folder and set the same `$Board` and `$py` values in a new terminal. Choose one action. Each uses SSH.
+**PowerShell** · Open a new terminal at the checkout root. Check the server over SSH.
 
 ```powershell
-Set-Location "$HOME\Downloads\s31-dashboard"
+Set-Location .\apps\s31-dashboard
 $Board = Read-Host "Current S31 IPv4 address"
 $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 & $py .\deploy.py $Board --action status
 ```
+
+If you see `Dashboard PID`, open the page on the allowed PC. If you see `Dashboard stopped`, run the start command below. A second start can fail with `bind: Address in use`. If the server is stopped and the port is busy, check the listener on the board with `netstat -lnt` before proceeding.
 
 | Task | PowerShell command |
 |---|---|
@@ -505,7 +507,7 @@ $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 | Read current data | `Invoke-RestMethod "http://$($Board):8080/api/status"` |
 | Test the HTTP port from the viewing PC | `Test-NetConnection -ComputerName $Board -Port 8080` |
 
-If the viewer cannot connect, compare its IP with the startup message. Check the route and TCP 8080 separately from SSH on port 22. If Wi-Fi fields are blank, compare `iw dev wlan0 info` and `iw dev wlan0 station dump` on the S31. The kernel can restrict specific readings. See the package README for the foreground command, API details and tests.
+If the viewer cannot connect, compare its IP with the startup message. Check the route and TCP 8080 separately from SSH on port 22. If Wi-Fi fields are blank, compare `iw dev wlan0 info` and `iw dev wlan0 station dump` on the S31. The kernel can restrict specific readings. See the [dashboard README](../../apps/s31-dashboard/) for the foreground command, API details and tests.
 
 ## Control Center
 
@@ -708,7 +710,7 @@ Run the PowerShell commands again. In **Applications → heartbeat.py → Logs**
 | Logs | Select a script or the kernel. The supervisor keeps the last 8 KiB per script in RAM. Kernel output is limited to 16 KiB. |
 | Hardware | Inspect Linux interfaces and export a separate [hardware report](#hardware-discovery). |
 
-**Limits** · Up to 16 script entries, 64 KiB per file and a 256 KiB free-space reserve on writes. Use simple filenames up to 48 characters. The editor saves UTF-8 with LF endings. ZIP packages contain `manifest.json` and one matching `.py` or `.sh` entry at the archive root. See the package README for the manifest format.
+**Limits** · Up to 16 script entries, 64 KiB per file and a 256 KiB free-space reserve on writes. Use simple filenames up to 48 characters. The editor saves UTF-8 with LF endings. ZIP packages contain `manifest.json` and one matching `.py` or `.sh` entry at the archive root. See the [Control Center README](../../apps/s31-control/README.md#permissions-and-limits) for the manifest format.
 
 The supervisor runs as root and switches managed scripts to a shared unprivileged account. Run trusted foreground scripts only. They can read other installed scripts, use the network and consume RAM. Keep credentials outside the workspace. Start with one Python process.
 
