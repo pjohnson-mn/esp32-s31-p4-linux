@@ -66,7 +66,7 @@ To remove the matching installed binary and stop the standalone process, run `& 
 
 ## Optional Control Center management and boot
 
-Use one launch method at a time. The included [story-lab-control.zip](story-lab-control.zip) is the small Control Center package for the already installed executable.
+Connect to [Control Center](../s31-control/) and use one launch method at a time. The included [story-lab-control.zip](story-lab-control.zip) is the small Control Center package for the already installed executable.
 
 1. Verify standalone mode first. Stop it with `& $py .\deploy.py $Board stop`.
 2. In Control Center, use **Applications → Import ZIP** and select `story-lab-control.zip`. Review the shell wrapper and install it. Auto and Retry default to off.

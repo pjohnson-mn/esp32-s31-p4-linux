@@ -6,7 +6,7 @@ For the 32 MiB flash / 32 MiB PSRAM board running `s31-n32r32-v0.1.0-rc1` with s
 
 [Connect](#connect) · [Wi-Fi](#wi-fi) · [Network time](#network-time) · [Status tools](#status-tools) · [Upload and run](#upload-and-run) · [Storage](#storage) · [Recovery](#recovery) · [Native C](#native-c) · [TinyStories](#tinystories-and-story-lab) · [Web dashboard](#web-dashboard) · [Control Center](#control-center) · [Boot setup](#start-ntp-and-control-center-at-boot) · [Python boot test](#test-a-python-app-at-boot) · [Hardware discovery](#hardware-discovery)
 
-**Public edition.** Use your board’s current address and replace `YOUR_WINDOWS_USER` with your own Windows profile folder. The `192.0.2.x` addresses are examples. For the repository versions of the dashboard and Control Center, use their folders under `scripts/helpers/` in place of extracted ZIPs. Run each build from its own folder. See [the field guide](NOOB_S31_LINUX.md) and [hardware checklist](S31-TODO.md).
+**Public edition.** Use your board’s current address and replace `YOUR_WINDOWS_USER` with your own Windows profile folder. The `192.0.2.x` addresses are examples. Use [apps/s31-control](../../apps/s31-control/) for Control Center and [scripts/helpers/s31-dashboard](../../scripts/helpers/s31-dashboard/) for the read-only dashboard. Run each build from its own folder. See [the field guide](NOOB_S31_LINUX.md) and [hardware checklist](S31-TODO.md).
 
 ## Quick reference
 
@@ -515,12 +515,12 @@ Use the current supervisor for new installations. On the N32R32 the corrected su
 
 ### Install Control Center once
 
-Open PowerShell at the root of the checkout. Run `$Helpers = (Resolve-Path .\scripts\helpers).Path` once per window for the Control Center, boot and hardware checks below. For an existing installation, follow the [upgrade instructions](../../scripts/helpers/s31-control/README.md#update-an-existing-installation-to-fix-high-idle-cpu). Confirm the [storage mount](#storage), [Windows SSH login](#windows-ssh) and current IP. Use the Python environment and Debian WSL compiler from the dashboard setup. Verify the SSH fingerprint over USB before accepting a new key.
+Open PowerShell at the root of the checkout. Start each [Control Center](../../apps/s31-control/) command block below at the checkout root unless indicated otherwise. If already installed, skip installation and reconnect. For high idle CPU on an old build, follow the [upgrade instructions](../../apps/s31-control/README.md#update-an-existing-installation-to-fix-high-idle-cpu). Confirm the [storage mount](#storage), [Windows SSH login](#windows-ssh) and current IP. Use the Python environment and Debian WSL compiler from the dashboard setup. Verify the SSH fingerprint over USB before accepting a new key.
 
 **Windows PowerShell**
 
 ```powershell
-Set-Location "$Helpers/s31-control"
+Set-Location .\apps\s31-control
 $Board = Read-Host "Current S31 IPv4 address"
 $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 wsl.exe -d Debian -- bash ./build.sh
@@ -533,10 +533,10 @@ The installer checks the RV32 build, uploads `/mnt/apps/s31cc` and launches it o
 
 ### Start or stop a session
 
-**Windows PowerShell** · Use this after installation, a lost connection or a board restart. Update the IP if DHCP changed it.
+**Windows PowerShell** · Open a fresh window at the checkout root after installation, a lost connection or a board restart. Update the IP if DHCP changed it.
 
 ```powershell
-Set-Location "$Helpers/s31-control"
+Set-Location .\apps\s31-control
 $Board = Read-Host "Current S31 IPv4 address"
 $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 & $py .\control.py $Board
@@ -653,15 +653,15 @@ The helper checks about 20, 60 and 140 seconds after the startup hook begins. It
 
 ### Test a Python app at boot
 
-Use [s31-heartbeat.zip](../../scripts/helpers/s31-control/examples/s31-heartbeat.zip) from `scripts/helpers/s31-control/examples` with the idle-fix Control Center and the enabled boot hook. Keep the ZIP intact. This is a Python app for the S31. The existing Windows launcher imports it. No compiler, extra Python packages, network access from the app or firmware changes are needed.
+Use [s31-heartbeat.zip](../../apps/s31-control/examples/s31-heartbeat.zip) from `apps/s31-control/examples` with the idle-fix Control Center and the enabled boot hook. Keep the ZIP intact. This is a Python app for the S31. The existing Windows launcher imports it. No compiler, extra Python packages, network access from the app or firmware changes are needed.
 
-**First run** · Close any existing launcher. In a new PowerShell window, set `$Helpers = (Resolve-Path .\scripts\helpers).Path` from the checkout root. Check the boot record and start a browser session. Substitute the board’s current IPv4 address. The first command that contacts the board should report one supervisor, the socket and `Python ready`.
+**First run** · Close any existing launcher. In a new PowerShell window, set `$Helpers = (Resolve-Path .\scripts\helpers).Path` and `$Control = (Resolve-Path .\apps\s31-control).Path` from the checkout root. Check the boot record and start a browser session. Substitute the board’s current IPv4 address. The first command that contacts the board should report one supervisor, the socket and `Python ready`.
 
 ```powershell
 $Board = Read-Host "Current S31 IPv4 address"
 $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 & $py "$Helpers/s31-boot.py" $Board status
-& $py "$Helpers/s31-control/control.py" $Board
+& $py "$Control/control.py" $Board
 ```
 
 1. Choose **Applications → Import ZIP**, select `s31-heartbeat.zip`, review `heartbeat.py` and choose **Install script**. Leave **Auto** and **Retry** off. If the name is taken, inspect the existing file first.
@@ -726,10 +726,10 @@ The supervisor runs as root and switches managed scripts to a shared unprivilege
 
 Open **Hardware → Refresh → Export report** to download `s31-hardware-*.json`. This reads GPIO, I²C, SPI, UART, PWM, ADC, timer and interrupt metadata. It leaves pins and bus devices untouched.
 
-**Windows PowerShell** · To collect the inventory independently, use the extracted package and a working SSH login. This also works without installing the supervisor. Substitute the board’s current IP.
+**Windows PowerShell** · To collect the inventory independently, start at the checkout root with a working SSH login. This also works without installing the supervisor. Substitute the board’s current IP.
 
 ```powershell
-Set-Location "$Helpers/s31-control"
+Set-Location .\apps\s31-control
 $Board = Read-Host "Current S31 IPv4 address"
 & "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe" .\discovery.py $Board
 ```

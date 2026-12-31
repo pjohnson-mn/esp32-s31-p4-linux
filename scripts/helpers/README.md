@@ -4,7 +4,7 @@ These tools accompany the [field guide](../../guides/s31/NOOB_S31_LINUX.md), [ow
 
 ## Windows quick start
 
-Use a working SSH connection with a verified host key. From this directory in PowerShell, choose the command for the task. For the Control Center build you need the RC1 cross-compiler in Debian WSL. Keep each application folder intact. The three PowerShell wrappers collect commands previously shown inline.
+Use a working SSH connection with a verified host key. From this directory in PowerShell, choose the command for the task. For the Control Center build you need the RC1 cross-compiler in Debian WSL. Keep the full checkout together. The Control Center commands here use [apps/s31-control](../../apps/s31-control/). The three PowerShell wrappers collect commands previously shown inline.
 
 ```powershell
 $Board = Read-Host "Current S31 IPv4 address"
@@ -36,13 +36,13 @@ $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 | [s31-baseline.py](s31-baseline.py) | Run `& $py .\s31-baseline.py $Board` to compare two quiet intervals with fixed work on each core. |
 | [s31-accounting.py](s31-accounting.py) | Run `& $py .\s31-accounting.py $Board` to compare CPU ticks, interrupt rates and elapsed time under load. |
 
-Stop the watcher and pause browser polling before measuring CPU. Run the two measurement scripts separately. For an unattended app test, review [heartbeat.py](s31-control/examples/heartbeat.py) and import [s31-heartbeat.zip](s31-control/examples/s31-heartbeat.zip) using the [manual](../../guides/s31/OWNERS_MANUAL.md#test-a-python-app-at-boot).
+Stop the watcher and pause browser polling before measuring CPU. Run the two measurement scripts separately. For an unattended app test, review [heartbeat.py](../../apps/s31-control/examples/heartbeat.py) and import [s31-heartbeat.zip](../../apps/s31-control/examples/s31-heartbeat.zip) using the [manual](../../guides/s31/OWNERS_MANUAL.md#test-a-python-app-at-boot).
 
 ## What runs where
 
 | Files | Environment and purpose |
 | --- | --- |
-| [s31-control](s31-control/) | Windows launcher, Linux C supervisor, browser UI, sample apps, read-only discovery and host tests |
+| [s31-control](../../apps/s31-control/) | Windows launcher, Linux C supervisor, browser UI, sample apps, read-only discovery and host tests |
 | [s31-dashboard](s31-dashboard/) | Original read-only port 8080 server and installer |
 | `s31-put.py`, `sensor.py`, `s31mon.c` | SSH upload from the PC, Python monitor on the S31, native monitor built with the matching cross-compiler |
 | `s31-lab.sh`, `s31-layout.py`, `s31-daily.py`, `s31-size.py`, `s31-split.py` | Linux or WSL lab setup, layout inspection, build, sizing and split-image preparation. See the individual source headers and field guide for the required working directory. |

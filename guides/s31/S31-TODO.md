@@ -54,6 +54,7 @@ Waveshare ESP32-S31-Zero N32R32 · Linux 6.18 RC1 · 31 December 2026
 
 ## 2 · Control Center
 
+- [x] Move [Control Center](../../apps/s31-control/), its examples and instructions into the app catalog. Keep the previous launcher paths available.
 - [x] Reuse the dashboard’s telemetry, diagnostics and browser charts. Keep port 8080 unchanged.
 - [x] Implement the C supervisor, SSH command channel and local browser session.
 - [x] Add Python and shell apps, ZIP import, file management, syntax highlighting and edit conflict detection.

@@ -77,7 +77,7 @@ Screenshots have the board's IP address blanked out.
 
 ### Try it
 
-You need a working SSH login to the board and the RC1 cross-compiler in Debian WSL. In PowerShell, from [`scripts/helpers/`](./scripts/helpers/):
+Open PowerShell in [`apps/s31-control/`](./apps/s31-control/). You need a verified SSH login and the `s31-tools` Python environment. Only the first install needs the RC1 cross-compiler in Debian WSL. Choose the command for your board.
 
 ```powershell
 $Board = Read-Host "Current S31 IPv4 address"
@@ -87,13 +87,13 @@ $Board = Read-Host "Current S31 IPv4 address"
 
 Leave PowerShell open and use the private `127.0.0.1` link it prints. Press **Ctrl+C** to disconnect (the supervisor keeps running on the board). Then:
 
-1. **Files → Upload** [heartbeat.sh](./scripts/helpers/s31-control/examples/heartbeat.sh).
+1. **Files → Upload** [heartbeat.sh](./apps/s31-control/examples/heartbeat.sh).
 2. **Applications → Start**, then open **Logs**.
-3. Try **Applications → Import ZIP** with [memory.zip](./scripts/helpers/s31-control/examples/memory.zip).
+3. Try **Applications → Import ZIP** with [memory.zip](./apps/s31-control/examples/memory.zip).
 
 Want the board to run a Python app with the PC off? On RC1 N32R32, [set up NTP and Control Center at boot](./guides/s31/OWNERS_MANUAL.md#start-ntp-and-control-center-at-boot), then [test the heartbeat app](./guides/s31/OWNERS_MANUAL.md#test-a-python-app-at-boot). The [Wi-Fi retry](./guides/s31/OWNERS_MANUAL.md#optional-wi-fi-retry-at-boot) is optional.
 
-If an older supervisor uses CPU while idle, follow the [upgrade steps](./scripts/helpers/s31-control/README.md#update-an-existing-installation-to-fix-high-idle-cpu).
+If an older supervisor uses CPU while idle, follow the [upgrade steps](./apps/s31-control/README.md#update-an-existing-installation-to-fix-high-idle-cpu).
 
 Control Center runs as root and switches scripts to an unprivileged user. Run trusted scripts only, on a trusted LAN. Full setup, limits and troubleshooting are in the [owner's manual](./guides/s31/OWNERS_MANUAL.md#control-center).
 
@@ -133,7 +133,7 @@ The S31-Zero N32R32 needs extra steps and a patched branch. See the [NOOB guide]
 | [Owner's manual](./guides/s31/OWNERS_MANUAL.md) | Daily use: connect, Wi-Fi, upload and run scripts, storage, recovery, dashboard, Control Center |
 | [NOOB S31 Linux](./guides/s31/NOOB_S31_LINUX.md) | The long field guide: build, flash, Wi-Fi fixes, benchmarks and the running lab log |
 | [Hardware checklist](./guides/s31/S31-TODO.md) | What has and has not been validated on the board |
-| [Apps](./apps/README.md) | TinyStories, both Story Lab interfaces and links to the earlier example apps |
+| [Apps](./apps/README.md) | Control Center, TinyStories, both Story Lab interfaces and example apps |
 | [Helper scripts](./scripts/helpers/README.md) | Upload, dashboard, Control Center and benchmark tools |
 
 Quick health check on the board:

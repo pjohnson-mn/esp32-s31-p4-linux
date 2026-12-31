@@ -4,3 +4,10 @@ __pycache__/
 *.new
 .env
 .env.*
+
+# Control Center builds, private inventory and local browser tests
+/s31-control/dist/
+/s31-control/host-test/
+/s31-control/s31-hardware-*.json
+/apps.png
+/hardware.png

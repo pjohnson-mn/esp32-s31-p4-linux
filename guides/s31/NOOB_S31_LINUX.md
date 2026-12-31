@@ -4,7 +4,7 @@ A running field guide for the Waveshare ESP32-S31-Zero and the GrieferPig Linux 
 
 **Public edition.** Names, network identifiers and machine-specific paths have been redacted. Replace `YOUR_WINDOWS_USER`, `REDACTED_BACKUP_FOLDER` and `REDACTED_HOME_SSID` locally. Addresses in `192.0.2.0/24` are examples. `S31-Channel-Test` is the disposable network defined by the example sketch. Use [the owner’s manual](OWNERS_MANUAL.md) for normal operation and [the checklist](S31-TODO.md) to track hardware validation.
 
-**Using the repository copy.** Helper sources belong under `scripts/helpers/`. Keep each application folder intact. For instructions that assume an extracted ZIP, work from the matching application folder and skip extraction. The RC1 firmware reference is tag `s31-n32r32-v0.1.0-rc1`. These notes include historical flash and recovery experiments for a single board. Do not replay those steps on a working installation. The public comparison and migration tools require private paths and a separately verified backup digest. Board-specific writes also require the expected device identity. Keep these settings outside Git.
+**Using the repository copy.** Find [Control Center](../../apps/s31-control/) and the story apps in `apps/`. Boot and diagnostic helpers live in `scripts/helpers/`. Keep each application folder intact. For instructions that assume an extracted ZIP, work from the matching application folder and skip extraction. The RC1 firmware reference is tag `s31-n32r32-v0.1.0-rc1`. These notes include historical flash and recovery experiments for a single board. Do not replay those steps on a working installation. The public comparison and migration tools require private paths and a separately verified backup digest. Board-specific writes also require the expected device identity. Keep these settings outside Git.
 
 **Working N32R32 baseline · December 29, 2026.** [REDACTED] confirmed the local firmware backup, commit, tag and push to the personal fork for `s31-n32r32-v0.1.0-rc1`. JFFS2 storage passed a write and remount test with 10.1 MiB available. The board mounts storage at /mnt on reboot and Python read a persistent file there. The [Windows SSH upload](#upload-from-windows-over-ssh) passed and Python watch mode ran on the board. See `OWNERS_MANUAL.md` for everyday commands and recovery. The Waveshare ESP32-S31-Zero boots the split Linux image and runs Python 3.14.6. [REDACTED] reported that the routed ping, Wi-Fi reconnection after reboot and password SSH login from Windows all worked. Keep the six functional Wi-Fi patches, both Linux cores, 12 Mbps legacy TX and MTU 1500. The 6 Mbps recovery setting remains available. Leave the optional MAC shortcut and statistics off. See [first split boot](#first-split-boot-on-the-n32r32) and [save the working build](#save-the-working-build).
 
@@ -1356,12 +1356,12 @@ df -h /mnt
 Look for `mtd:storage /mnt jffs2 rw,...`. If that line is absent, stop and follow the storage recovery instructions in `OWNERS_MANUAL.md`. An empty directory alone does not prove storage is mounted.
 
 3. On Windows, confirm [SSH access](#upload-from-windows-over-ssh) from the same account you will use to install. Compare any new key with the USB fingerprint. Use the existing `s31-tools` Python environment and Debian WSL with the RC1 cross-compiler.
-4. Open PowerShell at the root of the checkout. Run `$Helpers = (Resolve-Path .\scripts\helpers).Path` once per window for the Control Center, boot and hardware checks below. For an existing installation, follow the [upgrade instructions](../../scripts/helpers/s31-control/README.md#update-an-existing-installation-to-fix-high-idle-cpu). The included `S31-Control-Preview.html` is an offline demo with simulated data. It never runs your scripts.
+4. Open PowerShell at the root of the checkout. Start each [Control Center](../../apps/s31-control/) command block below at the checkout root unless indicated otherwise. If already installed, skip installation and reconnect. For high idle CPU on an old build, follow the [upgrade instructions](../../apps/s31-control/README.md#update-an-existing-installation-to-fix-high-idle-cpu). The included `S31-Control-Preview.html` is an offline demo with simulated data. It never runs your scripts.
 
 **Windows PowerShell · first install only**
 
 ```powershell
-Set-Location "$Helpers/s31-control"
+Set-Location .\apps\s31-control
 $Board = Read-Host "Current S31 IPv4 address"
 $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 wsl.exe -d Debian -- bash ./build.sh
@@ -1381,10 +1381,10 @@ Leave PowerShell open. Use the full private `127.0.0.1` link printed by the laun
 3. Note the PID and uptime. Press **Ctrl+C** in PowerShell to close the PC connection, then use the next command block. Check whether the same PID is still running and uptime advanced. Stop the script in **Applications**.
 4. Choose **Applications → Import ZIP**, select `examples\memory.zip`, review the Python source and select **Install script**. Start `memory.py`. Look for `MemAvailable` about every ten seconds. Stop it when finished.
 
-**Windows PowerShell · reconnect without reinstalling**
+**Windows PowerShell · reconnect from the checkout root without reinstalling**
 
 ```powershell
-Set-Location "$Helpers/s31-control"
+Set-Location .\apps\s31-control
 $Board = Read-Host "Current S31 IPv4 address"
 $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 & $py .\control.py $Board
@@ -1507,15 +1507,15 @@ The helper checks about 20, 60 and 140 seconds after the startup hook begins. It
 
 ### Test a Python app at boot
 
-Use [s31-heartbeat.zip](../../scripts/helpers/s31-control/examples/s31-heartbeat.zip) from `scripts/helpers/s31-control/examples` with the idle-fix Control Center and the enabled boot hook. Keep the ZIP intact. This is a Python app for the S31. The existing Windows launcher imports it. No compiler, extra Python packages, network access from the app or firmware changes are needed.
+Use [s31-heartbeat.zip](../../apps/s31-control/examples/s31-heartbeat.zip) from `apps/s31-control/examples` with the idle-fix Control Center and the enabled boot hook. Keep the ZIP intact. This is a Python app for the S31. The existing Windows launcher imports it. No compiler, extra Python packages, network access from the app or firmware changes are needed.
 
-**First run** · Close any existing launcher. In a new PowerShell window, set `$Helpers = (Resolve-Path .\scripts\helpers).Path` from the checkout root. Check the boot record and start a browser session. Substitute the board’s current IPv4 address. The first command that contacts the board should report one supervisor, the socket and `Python ready`.
+**First run** · Close any existing launcher. In a new PowerShell window, set `$Helpers = (Resolve-Path .\scripts\helpers).Path` and `$Control = (Resolve-Path .\apps\s31-control).Path` from the checkout root. Check the boot record and start a browser session. Substitute the board’s current IPv4 address. The first command that contacts the board should report one supervisor, the socket and `Python ready`.
 
 ```powershell
 $Board = Read-Host "Current S31 IPv4 address"
 $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 & $py "$Helpers/s31-boot.py" $Board status
-& $py "$Helpers/s31-control/control.py" $Board
+& $py "$Control/control.py" $Board
 ```
 
 1. Choose **Applications → Import ZIP**, select `s31-heartbeat.zip`, review `heartbeat.py` and choose **Install script**. Leave **Auto** and **Retry** off. If the name is taken, inspect the existing file first.
@@ -1557,12 +1557,12 @@ Run the PowerShell commands again. In **Applications → heartbeat.py → Logs**
 
 ### Check the live hardware inventory
 
-After the application test, open **Hardware → Refresh → Export report**. Save the `s31-hardware-*.json` file on the PC. You can also collect the same inventory over SSH with the extracted package if the Control Center build fails. This standalone command requires no installed supervisor.
+After the application test, open **Hardware → Refresh → Export report**. Save the `s31-hardware-*.json` file on the PC. You can also collect the same inventory over SSH from the checkout root if the Control Center build fails. This standalone command requires no installed supervisor.
 
 **Windows PowerShell · standalone discovery**
 
 ```powershell
-Set-Location "$Helpers/s31-control"
+Set-Location .\apps\s31-control
 $Board = Read-Host "Current S31 IPv4 address"
 & "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe" .\discovery.py $Board
 ```
