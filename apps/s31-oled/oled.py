@@ -93,7 +93,7 @@ def memory():
     return round(100*(m['MemTotal']-m['MemAvailable'])/m['MemTotal'])
 
 
-def main():
+def display(mode):
     import fcntl
     fd = os.open('/dev/i2c-0', os.O_RDWR)
     write_no = 0
@@ -111,17 +111,18 @@ def main():
 
     try:
         fcntl.ioctl(fd, 0x0703, 0x3c)  # I2C_SLAVE, never force a claimed address
-        if sys.argv[1:] == ['--off']:
+        if mode == 'off':
             write(b'\x00\xae')
             return
-        if sys.argv[1:]:
-            raise SystemExit('Usage: oled.py [--off]')
-        old_total, old_idle = ticks()
-        previous = None
-        time.sleep(1)
+        if mode == 'monitor':
+            old_total, old_idle = ticks()
+            previous = None
+            time.sleep(1)
         # Internal charge pump, 64 rows, horizontal addressing, modest contrast.
         write(bytes.fromhex('00 ae a8 3f da 12 40 d3 00 a1 c8 a4 a6 8d 14 81 20 20 00'))
         try:
+            if mode == 'benchmark':
+                return measure(write)
             for i in range(15):
                 total, idle = ticks()
                 span = total-old_total
@@ -143,6 +144,127 @@ def main():
             write(b'\x00\xae')
     finally:
         os.close(fd)
+
+
+def measure(write):
+    # Same two frames at both rates. Alternate a full A and a partial A -> B.
+    a = render(40, 41, 46511)
+    b = render(44, 41, 46512)
+    tests = (('full', a, None, (36, 1024)), ('partial', b, a, (7, 118)))
+    update(write, b, None)
+    write(b'\x00\xaf')
+    samples = {'full': [], 'partial': []}
+    for _ in range(10):
+        for name, frame, previous, expected in tests:
+            start = time.monotonic()
+            result = update(write, frame, previous)
+            elapsed = (time.monotonic() - start) * 1000
+            if result != expected:
+                raise RuntimeError('Unexpected packet counts for ' + name)
+            samples[name].append(elapsed)
+    return samples
+
+
+def overlay_state():
+    import subprocess
+    report = subprocess.check_output(['esp32-overlay', 'describe', 'i2c0']).decode()
+    values = {}
+    for line in report.splitlines():
+        fields = line.split()
+        if len(fields) >= 4 and fields[0] in ('parameter', 'route'):
+            values[fields[1]] = fields[3]  # current, not default or persisted
+        elif len(fields) == 2:
+            values[fields[0]] = fields[1]
+    if values.get('saved') != '0':
+        raise RuntimeError('Expected an unsaved i2c0 overlay')
+    if values.get('active') == '0':
+        return 0
+    expected = {'active': '1', 'current_known': '1', 'i2c0.sda': '4', 'i2c0.scl': '5'}
+    if any(values.get(k) != v for k, v in expected.items()):
+        raise RuntimeError('Cannot confirm the active GPIO4/5 route')
+    return int(values['clock-frequency'])
+
+
+def verify_bus(hz):
+    import subprocess
+    if overlay_state() != hz:
+        raise RuntimeError('Expected volatile i2c0 at %d Hz' % hz)
+    with open('/sys/bus/i2c/devices/i2c-0/name') as f:
+        if f.read().strip() != 'ESP32-S31 I2C':
+            raise RuntimeError('Unexpected I2C adapter')
+    if not os.path.exists('/dev/i2c-0'):
+        raise RuntimeError('Missing /dev/i2c-0')
+    # Read only the last S31 adapter probe rate. Never print the kernel log.
+    marker = b'20385000.i2c: '
+    probes = [line.split(marker, 1)[1] for line in subprocess.check_output(
+        ['dmesg']).splitlines() if marker in line and b' Hz master' in line]
+    if not probes or not probes[-1].startswith(b'%d Hz master' % hz):
+        raise RuntimeError('Cannot confirm last driver probe at %d Hz' % hz)
+    print('Verified i2c0 SDA=4 SCL=5 driver=%d Hz (volatile)' % hz, flush=True)
+
+
+def set_rate(hz):
+    import subprocess
+    current = overlay_state()
+    if current == hz:
+        verify_bus(hz)
+        return
+    if current not in (0, 100000, 400000) or (hz == 400000 and current != 100000):
+        raise RuntimeError('Unexpected overlay state, stopping')
+    if current:
+        subprocess.check_call(['esp32-overlay', 'remove', 'i2c0', '--volatile'])
+    subprocess.check_call(['esp32-overlay', 'apply', 'i2c0', 'i2c0.sda=4',
+                           'i2c0.scl=5', 'clock-frequency=%d' % hz, '--volatile'])
+    time.sleep(0.5)
+    verify_bus(hz)
+
+
+def benchmark():
+    import signal
+
+    def interrupted(signum, frame):
+        raise SystemExit('Benchmark interrupted')
+
+    for sig in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(sig, interrupted)
+
+    def run(hz):
+        samples = display('benchmark')
+        medians = {}
+        for name, writes, size in (('full', 36, 1024), ('partial', 7, 118)):
+            values = sorted(samples[name])
+            median = (values[4]+values[5])/2
+            medians[name] = median
+            print('%d kHz %s n=10 writes=%d data=%d median=%.1f mean=%.1f range=%.1f..%.1f ms'
+                  % (hz//1000, name, writes, size, median, sum(values)/10,
+                     values[0], values[-1]), flush=True)
+        return medians
+
+    verify_bus(100000)
+    baseline = run(100000)
+    try:
+        set_rate(400000)
+        fast = run(400000)
+    finally:
+        try:
+            set_rate(100000)
+            display('off')  # Check that the panel acknowledges on the restored bus.
+        except BaseException:
+            print('RESTORE UNCONFIRMED. Check esp32-overlay describe i2c0 and dmesg.',
+                  file=sys.stderr)
+            raise
+    print('Restored 100 kHz. Median speedup: full %.2fx, partial %.2fx' %
+          (baseline['full']/fast['full'], baseline['partial']/fast['partial']))
+
+
+def main():
+    args = sys.argv[1:]
+    if args == ['--benchmark']:
+        benchmark()
+    elif not args or args == ['--off']:
+        display('off' if args else 'monitor')
+    else:
+        raise SystemExit('Usage: oled.py [--off | --benchmark]')
 
 
 if __name__ == '__main__':

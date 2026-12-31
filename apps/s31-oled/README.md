@@ -58,6 +58,39 @@ Confirm the **current** route shows SDA 4 and SCL 5, and `i2cdetect -l` lists th
 
 The overlay lasts until reboot. RC1 warns that removing an overlay can leak device-tree property memory. Avoid repeatedly removing and reapplying it. Power down before rewiring.
 
+## Compare 100 and 400 kHz
+
+Use this optional test only on the dedicated 3.3 V bus with the working 128×64 SSD1306 at 0x3c. The [SSD1306 timing table](https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf#page=54) gives a minimum I²C clock period of 2.5 µs. Actual performance depends on the module, wiring and pull-ups.
+
+1. Run the normal monitor first and let it finish. Stop all other bus users and keep the USB console available. The test temporarily removes and recreates I²C0 twice. RC1 warns of a memory leak on overlay removal, so avoid repeated switching.
+2. Start with the unsaved 100 kHz overlay on GPIO4 (SDA) and GPIO5 (SCL). After a reboot, use the setup above first. The test checks the current route, saved flag, adapter name and last driver probe message. If any check fails, inspect the report before trying again.
+3. In WSL at the checkout root, use the same verified SSH connection. Keep it open through restoration.
+
+```bash
+read -rp "Current S31 IPv4 address: " BOARD
+ssh -T -o StrictHostKeyChecking=yes "root@$BOARD" 'python3 -B -u - --benchmark' < apps/s31-oled/oled.py
+```
+
+The test uses fixed CPU, RAM and uptime values to replay the same two images at both rates. It opens one handle per rate and closes it before changing the overlay. Each rate gets an untimed warm-up, then ten pairs of updates. Each full frame sends 1,024 pixel bytes in 36 writes including positioning. Each partial frame sends 118 pixel bytes in 7 writes. Every write stays within 31 bytes including its control byte.
+
+Compare the median times in the four output lines. Speedup is the 100 kHz median divided by the 400 kHz median. The samples include preparing the updates and writing them. They exclude rendering, sleep, setup and SSH. The driver reports its configured clock. Only a physical measurement would establish the actual waveform. Watch for missing pixels or corruption even when all writes succeed.
+
+The test requests only volatile changes. It attempts to restore 100 kHz even on a transfer error and sends display-off to check that the restored bus responds. Look for `Restored 100 kHz` on a successful run. The normal monitor command still leaves the current clock alone.
+
+### If interrupted
+
+If restoration is unconfirmed, stop all bus users and inspect the following at the S31 console.
+
+```sh
+esp32-overlay describe i2c0
+dmesg | grep '20385000.i2c' | tail -3
+i2cdetect -l
+```
+
+A healthy baseline shows active 1, saved 0, current SDA 4, SCL 5 and frequency 100000, with a matching driver probe. If the overlay is inactive, use the first connection steps. For the same unsaved test overlay still at 400 kHz, a normal reboot clears it. Reapply the 100 kHz setup after reboot. Never remove unrelated overlays. A dropped connection, power loss or kernel hang can interrupt cleanup.
+
+Host tests cover packet matching, preflight checks, timeouts and restoration failures. Run `python3 test_benchmark.py` on Linux. Hardware results at 400 kHz are still pending.
+
 ## First hardware run
 
 The N32R32 completed all 15 frames over SSH from WSL at 100 kHz. The first frame filled the panel. The next 14 updated only the changed portions of each row.

@@ -9,6 +9,9 @@ Waveshare ESP32-S31-Zero N32R32 · Linux 6.18 RC1 · 31 December 2026
 - [x] Simulate full and partial OLED updates with the 31-byte message budget.
 - [x] Run the monitor on the N32R32 through WSL and [record all 15 transfers](../../apps/s31-oled/README.md#first-hardware-run). The full frame took 314.7 ms. Partial updates averaged 67.8 ms.
 - [ ] Confirm the physical panel goes dark after the final two-second hold. Test manual display-off after an interrupted run.
+- [x] Host-test the [OLED speed comparison](../../apps/s31-oled/README.md#compare-100-and-400-khz) with fixed frames, matching packet streams and simulated recovery.
+- [ ] Run the paired 100 and 400 kHz test on the N32R32. Record both medians and ranges, check the screen visually and confirm the restored 100 kHz bus.
+
 - [ ] Investigate intermittent long transfers. Log write index, message size, elapsed time and IRQ changes before proposing a kernel fix.
 - [ ] Design limited device access before integrating with the unprivileged Control Center account.
 

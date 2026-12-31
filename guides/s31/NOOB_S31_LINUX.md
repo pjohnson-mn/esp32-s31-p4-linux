@@ -1577,6 +1577,8 @@ After the known display answers at 3c, run the [status monitor](../../apps/s31-o
 
 **Reading your first run from WSL.** From the checkout root, follow the [WSL instructions](../../apps/s31-oled/README.md#run-with-the-display-already-working). Python runs on the S31. Expect the first line to show `writes=36 data=1024 bytes`. Later lines should usually be smaller because unchanged areas stay on the screen. The first board run completed 15 updates with no reported timeouts. After the last pause, the program sends display-off and returns to the shell.
 
+**Optional speed test.** After the normal monitor exits, use the [WSL comparison](../../apps/s31-oled/README.md#compare-100-and-400-khz) on the dedicated OLED bus. It replays fixed values so each clock speed gets the same pixels. A successful run prints four timing summaries and confirms restoration of 100 kHz. Leave the overlay at 100 kHz for daily use while the faster setting is under evaluation.
+
 ### Check the live hardware inventory
 
 After the application test, open **Hardware → Refresh → Export report**. Save the `s31-hardware-*.json` file on the PC. You can also collect the same inventory over SSH from the checkout root if the Control Center build fails. This standalone command requires no installed supervisor.

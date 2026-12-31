@@ -732,6 +732,8 @@ The [first live monitor run](../../apps/s31-oled/README.md#first-hardware-run) c
 
 In a separate test, one Python process wrote six complete striped frames at an average of 294.5 ms each. Keep messages at 31 bytes or fewer for now, including the control byte. Longer writes sometimes time out. A dark panel after a successful write can also mean a prior command switched it off. The monitor sets the addressing mode and turns the panel on after drawing its first frame.
 
+The [optional OLED benchmark](../../apps/s31-oled/README.md#compare-100-and-400-khz) temporarily removes and recreates the unsaved I²C0 overlay to compare 100 and 400 kHz on GPIO4 and GPIO5. Stop all users of this dedicated bus first. The test attempts to return to 100 kHz and switches off the display. If disconnected, [check the current speed](../../apps/s31-oled/README.md#if-interrupted) before continuing. Avoid repeated runs because RC1 warns of memory leakage when overlays are removed.
+
 ## Hardware discovery
 
 Open **Hardware → Refresh → Export report** to download `s31-hardware-*.json`. This reads GPIO, I²C, SPI, UART, PWM, ADC, timer and interrupt metadata. It leaves pins and bus devices untouched.
