@@ -7,7 +7,8 @@ Waveshare ESP32-S31-Zero N32R32 · Linux 6.18 RC1 · 31 December 2026
 - [x] Confirm GPIO4 and GPIO5 ownership before and after enabling the volatile I²C0 overlay at 100 kHz. Detect the OLED at 0x3c and verify the staircase pattern.
 - [x] Record six successful 1,024-byte striped frames in one Python process with 30 pixel bytes per write. Verify short writes work again after longer transfers time out.
 - [x] Simulate full and partial OLED updates with the 31-byte message budget.
-- [ ] Verify the monitor on the physical panel. Record full and partial transfer times and check automatic display-off.
+- [x] Run the monitor on the N32R32 through WSL and [record all 15 transfers](../../apps/s31-oled/README.md#first-hardware-run). The full frame took 314.7 ms. Partial updates averaged 67.8 ms.
+- [ ] Confirm the physical panel goes dark after the final two-second hold. Test manual display-off after an interrupted run.
 - [ ] Investigate intermittent long transfers. Log write index, message size, elapsed time and IRQ changes before proposing a kernel fix.
 - [ ] Design limited device access before integrating with the unprivileged Control Center account.
 

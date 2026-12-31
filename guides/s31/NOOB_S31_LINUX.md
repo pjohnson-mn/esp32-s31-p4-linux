@@ -1575,6 +1575,8 @@ Start with the hardware inventory below, then use the [OLED wiring and first con
 
 After the known display answers at 3c, run the [status monitor](../../apps/s31-oled/). The first 16 rows are yellow on our panel. The next 48 are cyan. If the full frame takes several seconds, check whether the code is starting a new shell command for every small write. Keeping one Python process and one device handle brought the striped frame test down to about 0.3 seconds per frame.
 
+**Reading your first run from WSL.** From the checkout root, follow the [WSL instructions](../../apps/s31-oled/README.md#run-with-the-display-already-working). Python runs on the S31. Expect the first line to show `writes=36 data=1024 bytes`. Later lines should usually be smaller because unchanged areas stay on the screen. The first board run completed 15 updates with no reported timeouts. After the last pause, the program sends display-off and returns to the shell.
+
 ### Check the live hardware inventory
 
 After the application test, open **Hardware → Refresh → Export report**. Save the `s31-hardware-*.json` file on the PC. You can also collect the same inventory over SSH from the checkout root if the Control Center build fails. This standalone command requires no installed supervisor.

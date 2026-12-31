@@ -6,7 +6,7 @@ These apps target the **Waveshare ESP32-S31-Zero N32R32 running RC1 Linux**. Use
 | --- | --- | --- | --- |
 | [Control Center](s31-control/) | Manage Python and shell apps from a private PC browser page over SSH. | Supervisor, scripts and policies on flash. Logs in RAM. Optional startup at boot. | Supervisor and Python heartbeat tested on an N32R32 |
 | [Telemetry dashboard](s31-dashboard/) | View read-only metrics from one allowed IPv4 address on port 8080. | Executable and compressed page on flash. Start again after reboot. | Tested on an N32R32 and a Linux host |
-| [OLED status monitor](s31-oled/) | Show CPU, RAM and uptime on a 128×64 SSD1306. | A 30-second Python demo over SSH. Volatile I²C overlay. | Panel writes on N32R32, monitor in host simulation |
+| [OLED status monitor](s31-oled/) | Show CPU, RAM and uptime on a 128×64 SSD1306. | A 30-second Python demo over SSH. Volatile I²C overlay. | [15 frames on N32R32](s31-oled/README.md#first-hardware-run) |
 | [Story Lab on the S31](s31-story-board/) | Open port 8081 in a browser on your network. The PC can shut down after installation. | One executable in `/mnt/apps`. Optional startup through Control Center. | RV32 emulation and browser tests |
 | [Story Lab on the PC](s31-story-lab/) | Use a private browser page on the PC. Leave the SSH launcher open. | A temporary copy in RAM while the launcher runs | RV32 emulation and browser tests |
 | [TinyStories CLI](s31-stories/) | Generate one story from PowerShell or check the reference output. | A temporary copy in RAM for one run | Tested on an N32R32 |

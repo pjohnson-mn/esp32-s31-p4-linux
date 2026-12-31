@@ -726,9 +726,11 @@ The supervisor runs as root and switches managed scripts to a shared unprivilege
 
 ## OLED status monitor
 
-Use the [OLED instructions](../../apps/s31-oled/) to run a short CPU, RAM and uptime display from PowerShell. The tested panel uses a 128×64 layout on bus 0 at `0x3c`, SDA GPIO4 and SCL GPIO5. The I²C0 overlay is temporary. After reboot recheck the pins and restore the overlay before running the demo. Closing Control Center does not affect the OLED. The demo turns the display off after 15 frames and leaves the overlay active.
+Use the [OLED instructions](../../apps/s31-oled/) to run a short CPU, RAM and uptime display from WSL, Linux or PowerShell. The tested panel uses a 128×64 layout on bus 0 at `0x3c`, SDA GPIO4 and SCL GPIO5. The I²C0 overlay is temporary. After reboot recheck the pins and restore the overlay before running the demo. Closing Control Center does not affect the OLED. The demo turns the display off after 15 frames and leaves the overlay active.
 
-On the N32R32 test board, one Python process wrote six complete frames at an average of 294.5 ms each. Keep messages at 31 bytes or fewer for now, including the control byte. Longer writes sometimes time out. A dark panel after a successful write can also mean a prior command switched it off. The monitor sets the addressing mode and turns the panel on after drawing its first frame.
+The [first live monitor run](../../apps/s31-oled/README.md#first-hardware-run) completed all 15 updates. The first full draw took 314.7 ms. The other 14 transfers ranged from 32.6 to 144.9 ms and averaged 67.8 ms. These timings exclude the two-second pause between frames.
+
+In a separate test, one Python process wrote six complete striped frames at an average of 294.5 ms each. Keep messages at 31 bytes or fewer for now, including the control byte. Longer writes sometimes time out. A dark panel after a successful write can also mean a prior command switched it off. The monitor sets the addressing mode and turns the panel on after drawing its first frame.
 
 ## Hardware discovery
 
