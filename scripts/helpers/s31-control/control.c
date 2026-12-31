@@ -75,6 +75,10 @@ static int kind(const char *s){
     const char *ext=strrchr(s,'.');
     return !ext?0:!strcmp(ext,".py")?1:!strcmp(ext,".sh")?2:0;
 }
+static void clear_job(struct job *j){
+    memset(j,0,sizeof *j);
+    j->pipe=-1;
+}
 static struct job *lookup(const char *s,int add){
     struct job *empty=NULL;
     for(int i=0;i<MAXAPPS;i++){
@@ -304,7 +308,7 @@ static void request(int fd){
         char p[64];snprintf(p,sizeof p,".%.48s.cfg",s);
         if(unlink(p)&&errno!=ENOENT)fail("Cannot remove policy");
         if(unlink(s))fail("Cannot remove file");
-        if(j)memset(j,0,sizeof *j);
+        if(j)clear_job(j);
         done();
     }
     if(!strcmp(cmd,"create")||!strcmp(cmd,"save")){
@@ -313,7 +317,7 @@ static void request(int fd){
         if(!replace&&files(0)>12000)fail("File limit reached");
         if(kind(s)&&!j&&!(j=lookup(s,1)))fail("Limit of 16 apps reached");
         if(publish(s,buf,n,replace)){
-            if(!exists&&j)memset(j,0,sizeof *j);
+            if(!exists&&j)clear_job(j);
             fail("Write failed. Check storage and 256 KiB reserve.");
         }
         done();
@@ -336,6 +340,8 @@ static void supervisor(int ready){
     if(sock<0)_exit(1);
     unlink(SOCK);
     if(bind(sock,(struct sockaddr*)&addr,sizeof addr)||listen(sock,4))_exit(1);
+    /* fd 0 is the supervisor's stdin. Unused pipes must never refer to it. */
+    for(int i=0;i<MAXAPPS;i++)jobs[i].pipe=-1;
     init_metrics();files(1);
     for(int i=0;i<MAXAPPS;i++)if(jobs[i].auto_on)launch(&jobs[i]);
     write(ready,"Y",1);close(ready);
@@ -344,7 +350,8 @@ static void supervisor(int ready){
         tick();
         pf[0]=(struct pollfd){sock,POLLIN,0};int busy=0;
         for(int i=0;i<MAXAPPS;i++){
-            pf[i+1]=(struct pollfd){jobs[i].pipe,POLLIN,0};
+            int fd=jobs[i].pid ? jobs[i].pipe : -1;
+            pf[i+1]=(struct pollfd){fd,POLLIN,0};
             if(jobs[i].pid||jobs[i].due)busy=1;
         }
         if(poll(pf,MAXAPPS+1,busy?500:-1)<0)continue;

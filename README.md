@@ -16,7 +16,7 @@
 
 Yes, an AI wrote most of the changes in this fork. The patches, the helper scripts, the Control Center, the dashboard and, God help you, the docs.
 
-I'm old. I have a job, a family and a to-do list that does not care about RISC-V. Doing this by hand would have taken me roughly a year of evenings. With a frankly obscene pile of AI credits it took about a week. If that offends you, I'm told there are artisanal, small-batch, hand-typed kernel drivers out there, and I wish you well in your search.
+Doing this by hand would have taken me roughly a year of evenings. With a frankly obscene pile of AI credits it took about a week. If that offends you, I'm told there are artisanal, small-batch, hand-typed kernel drivers out there, and I wish you well in your search.
 
 What I did: pointed the thing at problems, flashed real hardware, read the logs, and said "no, that is wrong" a lot. What I did **not** do: type most of the code. Treat everything here as a lab notebook from one board, not a guarantee. Read before you flash.
 
@@ -83,9 +83,13 @@ $Board = Read-Host "Current S31 IPv4 address"
 
 Leave PowerShell open and use the private `127.0.0.1` link it prints. Press **Ctrl+C** to disconnect (the supervisor keeps running on the board). Then:
 
-1. **Files ? Upload** `examples/heartbeat.sh`.
-2. **Applications ? Start**, then open **Logs**.
-3. Try **Applications ? Import ZIP** with `examples/memory.zip`.
+1. **Files → Upload** [heartbeat.sh](./scripts/helpers/s31-control/examples/heartbeat.sh).
+2. **Applications → Start**, then open **Logs**.
+3. Try **Applications → Import ZIP** with [memory.zip](./scripts/helpers/s31-control/examples/memory.zip).
+
+Want the board to run a Python app with the PC off? On RC1 N32R32, [set up NTP and Control Center at boot](./guides/s31/OWNERS_MANUAL.md#start-ntp-and-control-center-at-boot), then [test the heartbeat app](./guides/s31/OWNERS_MANUAL.md#test-a-python-app-at-boot). The [Wi-Fi retry](./guides/s31/OWNERS_MANUAL.md#optional-wi-fi-retry-at-boot) is optional.
+
+If an older supervisor uses CPU while idle, follow the [upgrade steps](./scripts/helpers/s31-control/README.md#update-an-existing-installation-to-fix-high-idle-cpu).
 
 Control Center runs as root and switches scripts to an unprivileged user. Run trusted scripts only, on a trusted LAN. Full setup, limits and troubleshooting are in the [owner's manual](./guides/s31/OWNERS_MANUAL.md#control-center).
 

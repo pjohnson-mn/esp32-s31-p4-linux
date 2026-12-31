@@ -1,6 +1,6 @@
 # NOOB S31 Linux
 
-A running field guide for the Waveshare ESP32-S31-Zero and the GrieferPig Linux port. Last updated **2026-12-29**. This records one lab setup. Results on the other boards are still open.
+A running field guide for the Waveshare ESP32-S31-Zero and the GrieferPig Linux port. Last updated **2026-12-30**. This records one lab setup. Results on the other boards are still open.
 
 **Public edition.** Names, network identifiers and machine-specific paths have been redacted. Replace `YOUR_WINDOWS_USER`, `REDACTED_BACKUP_FOLDER` and `REDACTED_HOME_SSID` locally. Addresses in `192.0.2.0/24` are examples. `S31-Channel-Test` is the disposable network defined by the example sketch. Use [the owner’s manual](OWNERS_MANUAL.md) for normal operation and [the checklist](S31-TODO.md) to track hardware validation.
 
@@ -16,7 +16,7 @@ A running field guide for the Waveshare ESP32-S31-Zero and the GrieferPig Linux 
 2. **Stable day-to-day networking.** Confirm a real upload and download on the normal WLAN without repeated hardware restarts or stalls. Address any reproducible failure first. The isolated S3 was a lab access point.
 3. **Repeatable build and rollback.** Preserve the known-good binaries and exact revision, confirm the needed settings and patches are tracked, then make a clean image for the verified board variant before scaling out. Keep diagnostic changes separable.
 
-CPU benchmarking is parked. Record any 0009B results that arrive. Defer affinity tuning, IRQ changes and boot profiling until an actual workload or reliability issue makes one of them a priority. Unpinned batching helped the synthetic compute workload. It has no demonstrated effect on Wi-Fi throughput.
+Next, [start NTP and Control Center at boot](#start-ntp-and-control-center-at-boot). The [RC1 idle baseline and per-core test](#rc1-idle-baseline-and-per-core-test) is recorded. Keep IRQ placement and driver settings unchanged. The 0009B batch splits and boot profiling remain deferred.
 
 [Start here](#1-start-here) · [Build](#2-build-in-wsl) · [Wi-Fi recovery](#3-wi-fi-recovery) · [Patch history](#4-what-fixed-wi-fi) · [Benchmarks](#5-benchmark-results) · [CPU and interrupts](#6-cpu-and-interrupts) · [Boot](#7-boot-and-persistence) · [Control Center](#first-control-center-run) · [Hardware discovery](#check-the-live-hardware-inventory) · [Running log](#8-next-test-and-running-log) · [Sources](#9-sources-and-files)
 
@@ -1092,6 +1092,117 @@ The board timed the full wget invocation. The PC timed the interval from first t
 
 ## 6. CPU and interrupts
 
+### RC1 idle baseline and per-core test
+
+**30 December 2026 · N32R32.** The connected board reported 36.45% non-idle across both CPUs before either dashboard started. Earlier quiet runs with 12 Mbps TX were around 38%. This makes the original Control Center bug a separate issue. Its corrected supervisor slept at 0% in the observed disconnected samples. The original PC monitor kept checking HTTP after the dashboard server stopped. The current Windows monitor uses ping and SSH by default.
+
+| 30-second sample | CPU0 idle | CPU1 idle | CPU0 hard IRQ | CPU1 hard IRQ | Both cores non-idle | MAC/s |
+|---|---:|---:|---:|---:|---:|---:|
+| Neither service started | 51.4% | 75.7% | 29.5% | 17.2% | 36.45% | 195.5 |
+| Original dashboard running with page hidden | 51.7% | 74.2% | 29.5% | 17.4% | 37.05% | 190.2 |
+| Both pages refreshing, fixed Control Center | 47.3% | 66.1% | 31.0% | 18.7% | 43.30% | 190.0 |
+| Dashboard refreshing, Control Center disconnected | 50.2% | 72.0% | 30.1% | 17.7% | 38.90% | 191.3 |
+
+For the first row, hard IRQ time averaged 23.35 percentage points of the reported per-core totals. Soft IRQ time added 4.95 points. The other 8.15 points include other non-idle time. These are system measurements. Subtracting two rows does not isolate one program. The mesh client was pinned to the stronger AP before these measurements. The later RC1 test confirmed channel 11.
+
+**Why CPU1 matters.** In the [S31 interrupt code](https://github.com/GrieferPig/linux-esp32-s31/blob/8b172cef95d42f954ff96d1ad4db2aeb6420fad8/drivers/irqchip/irq-esp-smp-s31.c#L200-L275), each core can service a local system timer. The [RISC-V timer wrapper](https://github.com/GrieferPig/linux-esp32-s31/blob/8b172cef95d42f954ff96d1ad4db2aeb6420fad8/drivers/clocksource/timer-riscv.c) calls the timer handler directly. This path can do work while the generic `riscv-timer` interrupt count stays at zero. The [idle loop](https://github.com/GrieferPig/linux-esp32-s31/blob/8b172cef95d42f954ff96d1ad4db2aeb6420fad8/kernel/sched/idle.c#L332-L336) restarts the tick in forced polling mode. The radio driver requests polling on association. No timer duration is available from these event counts alone.
+
+**Keep the current settings.** In experiment 0007, disabling the Wi-Fi polling request reduced quiet load from 33.8% to 23.8% but increased job time from 3.130 to 3.395 seconds. In a separate isolated 6 Mbps test on image 0008, job times were 2.117, 3.180 and 2.108 seconds on channels 1, 11 and 1. Those results justify measuring useful work alongside idle time. They do not establish the best channel on this mesh. Leave radio affinity, TX rate, polling and kernel settings alone for the first run.
+
+**Windows PowerShell** · Save `s31-baseline.py` in Downloads. Use the current board IPv4 address and the PC that already has its verified SSH host key. Leave Wi-Fi associated. For a quiet sample, pause the PC watcher with Ctrl+C, close refreshing pages and avoid file transfers. Closing the Control Center launcher leaves its supervisor and any managed jobs running. Record any active apps. Resume the watcher after the test.
+
+```powershell
+Set-Location "$HOME\Downloads"
+$py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
+$Board = Read-Host "Current S31 IPv4 address"
+& $py .\s31-baseline.py $Board
+```
+
+Allow about two minutes. One SSH connection streams a shell script to the board. It samples two quiet intervals around four short 4 MiB jobs in CPU0, CPU1, CPU1, CPU0 order. Each job reads zeros through a pipe and verifies a checksum. Only the test children are pinned. This workload includes pipe and process overhead and differs from the old two-worker test. Use `--idle-only` when running the workload would interfere with another task. The helper uses uptime, keeps data in RAM and makes no configuration changes.
+
+- Compare the two quiet samples. If traffic, CPU load or snapshot width changes substantially, repeat before drawing conclusions. The script checks the AP and frequency at boundaries and omits SSIDs and device addresses from its report.
+- The timer row uses high-resolution timer events when exposed by `/proc/timer_list`. A dash means unavailable. SCHED and TIMER are softirq counts, separate from timer hardware events. Do not add them together.
+- A CPU0/CPU1 elapsed-time ratio above 1 means that CPU0 took longer for the same work. Look for a repeatable difference on both passes. CPU1 timer activity with a quiet MAC row supports investigating the timer path, but does not prove how much time it consumes.
+- Local shell and parser checks passed with simulated S31 inputs and real host worker runs. The [first RC1 hardware run](#first-rc1-result-on-the-pinned-mesh-ap) also completed.
+
+### First RC1 result on the pinned mesh AP
+
+On 30 December 2026, the first hardware run started and finished at 2462 MHz (channel 11), −43 dBm, with `legacy_mbps=12` and `data_6m=Y` reported at startup. The helper counted one Control Center process and no original dashboard process. Both quiet samples recorded around one received WLAN packet per second and no transmitted packets at the displayed precision.
+
+| Measurement | Quiet A | Quiet B |
+|---|---:|---:|
+| Elapsed time and widest snapshot, seconds | 31.41 / 1.08 | 31.47 / 1.15 |
+| Two-core mean non-idle | 36.97% | 35.79% |
+| Non-idle CPU0 / CPU1 | 46.6% / 27.3% | 45.2% / 26.3% |
+| Hard IRQ CPU0 / CPU1 | 29.1% / 17.6% | 28.3% / 17.3% |
+| Soft IRQ CPU0 / CPU1 | 4.6% / 5.9% | 4.5% / 5.4% |
+| Total accounting ticks/s CPU0 / CPU1 | 87.0 / 97.4 | 87.4 / 98.1 |
+| High-resolution timer events/s CPU0 / CPU1 | 101.4 / 100.4 | 101.0 / 100.5 |
+| SCHED softirqs/s CPU0 / CPU1 | 97.5 / 95.4 | 97.4 / 93.0 |
+| MAC interrupts/s CPU0 / CPU1 | 169.3 / 0 | 163.0 / 0 |
+
+**Fixed work.** CPU0 took 4.84 seconds twice. CPU1 took 4.25 and 4.16 seconds. CPU0 took 15.1% longer relative to CPU1. Moving this job from CPU0 to CPU1 saved 0.635 seconds on average, or 13.1% relative to CPU0. The two comparisons support using CPU1 as a candidate for a single, compute-heavy worker. This result includes process startup and pipe traffic. It does not justify pinning the system, the supervisor or all applications to CPU1.
+
+**Timer observations.** Both cores recorded about 100 high-resolution timer events per second even though the generic `riscv-timer` row stayed at zero. This supports the local timer explanation for the zero row. It does not measure timer handler duration. The MAC events ran on CPU0 only. The channel matches the slower channel in an earlier controlled test, but the AP, rate, firmware and workload differ. Only a matched comparison could isolate a channel effect here.
+
+**Accounting check.** The average of the two non-idle readings was 36.38%. Each percentage uses the reported ticks on that core as its denominator. The per-core totals differed consistently, so avoid treating that number as an exact fraction of wall time or a prediction of recoverable performance. The [kernel CPU counters](https://man7.org/linux/man-pages/man5/proc_stat.5.html) use USER_HZ units. The pinned kernel's [stat implementation](https://github.com/GrieferPig/linux-esp32-s31/blob/8b172cef95d42f954ff96d1ad4db2aeb6420fad8/fs/proc/stat.c#L25-L38) can take idle time from a separate source. A count of timer events is a different measurement from the sum of these time fields. The cause of the discrepancy remains open.
+
+### Short counter check over USB
+
+Leave the board on the current AP. Pause the PC watcher and dashboard refreshes for this minute. On the S31 serial shell, paste the block below. It timestamps only the CPU rows and avoids SSH, timer listings, radio queries and benchmark jobs. It reads the user, nice, system, idle, I/O wait, hard IRQ, soft IRQ and steal fields. The guest fields overlap earlier counters and are excluded.
+
+```sh
+for pass in 1 2; do
+    read -r t0 rest < /proc/uptime
+    { read -r all; read -r c0; read -r c1; } < /proc/stat
+    read -r t1 rest < /proc/uptime
+    printf '%s\n' "time $t0 $t1" "$c0" "$c1"
+    if [ "$pass" = 1 ]; then sleep 60; fi
+done | awk '
+$1=="time" { n++; t[n]=($2+$3)/2; width[n]=$3-$2; next }
+{
+  sum=0
+  for (i=2;i<=9;i++) sum+=$i
+  if (n==1) { base[$1]=sum; next }
+  dt=t[2]-t[1]
+  if (dt<=0) exit 1
+  printf "%s %.2f ticks/s over %.2fs (reads %.2f/%.2fs)\n",$1,(sum-base[$1])/dt,dt,width[1],width[2]
+}'
+```
+
+**USB result, 30 December 2026.** Over 60.47 seconds CPU0 reported 86.79 ticks/s and CPU1 reported 98.03 ticks/s. The gap was 11.24 ticks/s. This matches the earlier CPU0 readings of 87.0 and 87.4 and CPU1 readings of 97.4 and 98.1 closely. The discrepancy reproduced without the baseline helper’s long snapshots. It does not establish missing cycles, lost timer interrupts or an equivalent percentage of recoverable performance.
+
+### Compare accounting at rest and under load
+
+The mesh can pin a client to an AP but cannot force that client onto a particular channel. Leave the AP and its settings alone. Switching APs also changes signal, location and other conditions. Defer a channel-only comparison until a controlled test AP is available.
+
+This test checks whether CPU0 gets closer to 100 accounted ticks/s during a sustained job. In this kernel, [the idle counter](https://github.com/GrieferPig/linux-esp32-s31/blob/8b172cef95d42f954ff96d1ad4db2aeb6420fad8/fs/proc/stat.c#L25-L38) can come from idle duration tracking while [interrupt time](https://github.com/GrieferPig/linux-esp32-s31/blob/8b172cef95d42f954ff96d1ad4db2aeb6420fad8/kernel/sched/cputime.c#L39-L92) can be measured on interrupt entry and exit. That makes an idle-versus-busy comparison useful. It does not identify a kernel bug.
+
+**Windows PowerShell** · Save `s31-accounting.py` in Downloads. Pause the watcher and page refreshes, keep the same AP and run from a PC with a verified SSH host key. Substitute the current address. Resume the watcher afterward.
+
+```powershell
+Set-Location "$HOME\Downloads"
+$py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
+$Board = Read-Host "Current S31 IPv4 address"
+& $py .\s31-accounting.py $Board
+```
+
+Allow about two minutes. The test runs two 20-second quiet windows around four 8 MiB jobs in CPU0, CPU1, CPU1, CPU0 order. Each job streams zeros through a checksum process. The script checks the digest and samples both cores around every job. It sets affinity only for its workers. It checks the AP and frequency at phase boundaries, keeps samples in RAM and makes no persistent change. A change between checks can go undetected.
+
+Read each core’s four numbers as total, idle, user + nice + system, and hard + soft IRQ ticks per second. Totals include I/O wait and steal. MAC counts use their own timing just outside the CPU snapshots. Compare CPU0’s total and idle fields in both CPU0 rows against the quiet and CPU1 rows. If the gap closes when CPU0 idle approaches zero, investigate idle accounting first. If the gap persists when CPU0 is busy, examine broader timekeeping and IRQ accounting. Compare job duration only within the same workload size. The earlier 4 MiB times are from a shorter test. The helper passed local tests on Linux with simulated S31 link and IRQ data. The live results follow.
+
+**Board results, 30 December 2026.** The link stayed at 2462 MHz at the sampled boundaries, with signal between −44 and −42 dBm. The widest CPU snapshot took 0.17 seconds. Each row averages two phases. The CPU columns show total and idle ticks per second.
+
+| Phase | CPU0 total / idle | CPU1 total / idle | 8 MiB elapsed, A and B | Mean elapsed |
+| --- | ---: | ---: | ---: | ---: |
+| Quiet | 86.60 / 45.10 | 97.70 / 71.65 | — | — |
+| Job on CPU0 | 99.10 / 0.90 | 96.70 / 73.85 | 8.62 s, 8.96 s | 8.790 s |
+| Job on CPU1 | 83.45 / 35.40 | 99.60 / 0.00 | 7.26 s, 7.57 s | 7.415 s |
+
+**What the counters tell us.** CPU0 recorded 86.6 ticks/s in both quiet windows. When CPU0 ran the job, about 93% of its gap to 100 ticks/s closed. When CPU1 ran it, CPU0 recorded even fewer ticks than at rest despite also recording less idle time. The gap depends on which core is working. Idle accounting is worth checking, but idle duration alone cannot explain this pattern. The earlier 36% figure describes the non-idle share of the time Linux accounted for. We cannot tell how much CPU time an optimization could free up by assigning the gap to either busy or idle time.
+
+**What to do.** CPU1 finished both jobs sooner, saving 1.375 seconds on average (15.6% of the CPU0 time, including startup). The earlier 4 MiB test favored CPU1 too. During their respective jobs CPU0 and CPU1 averaged 30.5 and 29.8 combined IRQ and softIRQ ticks/s. Those rates alone do not explain the timing difference. Leave scheduling and radio settings unchanged. For a CPU-heavy application, compare its normal runtime with a run pinned to CPU1 before making affinity permanent. Resume the ping and SSH watcher after testing. This benchmark does not diagnose intermittent SSH timeouts.
+
 ### Kernel configuration confirmed in WSL
 
 From the repo root this prints enabled options from the kernel build that produced our six-patch baseline.
@@ -1130,7 +1241,7 @@ CONFIG_CPU_IDLE_GOV_MENU=y
 
 The original CPU script read several files in shell loops around `sleep 3`. Its reported upload sample intervals were 7.62 and 7.30 s and one RX sample was unavailable. Those durations included measurement work. They do not establish a timer fault. The more useful IRQ script reads the counters in bulk. Its snapshot widths were 0.08–0.12 s.
 
-### Latest verified run
+### Earlier verified transfer run
 
 Forced TX 12 Mbps, MTU 1500, TX A-MSDU flag 0, signal −59 to −60 dBm. Each transfer was 2 MiB.
 
@@ -1213,6 +1324,8 @@ Two optional experiments were prepared separately. `s31-boot-trace.patch` instru
 
 ### First Control Center run
 
+**30 December update.** Use the idle-fix package for a new installation. If it is already running, skip the installation. Control Center works without the original dashboard. Follow the owner’s manual for an existing installation.
+
 **Start here if the N32R32 is already running RC1.** Keep the working firmware and 12 Mbps Wi-Fi profile. This test adds a small application to the existing storage partition. It requires no reflash, boot script edits or SSH forwarding. The older Wi-Fi experiments below are historical and can interrupt the connection.
 
 The read-only dashboard lives on the board at port 8080. Control Center opens a separate page on your Windows PC and sends commands through SSH. A native C program on the board, `s31cc`, supervises the scripts you start. The two tools can coexist. Record which are running when you measure CPU use.
@@ -1230,14 +1343,12 @@ df -h /mnt
 Look for `mtd:storage /mnt jffs2 rw,...`. If that line is absent, stop and follow the storage recovery instructions in `OWNERS_MANUAL.md`. An empty directory alone does not prove storage is mounted.
 
 3. On Windows, confirm [SSH access](#upload-from-windows-over-ssh) from the same account you will use to install. Compare any new key with the USB fingerprint. Use the existing `s31-tools` Python environment and Debian WSL with the RC1 cross-compiler.
-4. Save `s31-control.zip` in Downloads. The included `S31-Control-Preview.html` is an offline demo with simulated data. It never runs your scripts.
+4. Open PowerShell at the root of the checkout. Run `$Helpers = (Resolve-Path .\scripts\helpers).Path` once per window for the Control Center, boot and hardware checks below. For an existing installation, follow the [upgrade instructions](../../scripts/helpers/s31-control/README.md#update-an-existing-installation-to-fix-high-idle-cpu). The included `S31-Control-Preview.html` is an offline demo with simulated data. It never runs your scripts.
 
 **Windows PowerShell · first install only**
 
 ```powershell
-Set-Location "$HOME\Downloads"
-Expand-Archive .\s31-control.zip -DestinationPath .
-Set-Location .\s31-control
+Set-Location "$Helpers/s31-control"
 $Board = Read-Host "Current S31 IPv4 address"
 $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 wsl.exe -d Debian -- bash ./build.sh
@@ -1246,7 +1357,7 @@ if ($LASTEXITCODE -eq 0) {
 }
 ```
 
-The archive already contains the `s31-control` folder. If you extracted it earlier, start at the line that enters that folder from Downloads. WSL builds `dist/s31cc`. The launcher checks the RV32 binary and checksum, uploads it to `/mnt/apps/s31cc` and opens an SSH session. Expect up to two password prompts. The first Python mount may take a while.
+WSL builds `dist/s31cc`. The launcher checks the RV32 binary and checksum, uploads it to `/mnt/apps/s31cc` and opens an SSH session. Expect up to two password prompts. The first Python mount may take a while.
 
 Leave PowerShell open. Use the full private `127.0.0.1` link printed by the launcher if the browser does not open. The port and token change each launch. Keep this URL out of screenshots and shared logs.
 
@@ -1260,7 +1371,7 @@ Leave PowerShell open. Use the full private `127.0.0.1` link printed by the laun
 **Windows PowerShell · reconnect without reinstalling**
 
 ```powershell
-Set-Location "$HOME\Downloads\s31-control"
+Set-Location "$Helpers/s31-control"
 $Board = Read-Host "Current S31 IPv4 address"
 $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 & $py .\control.py $Board
@@ -1272,9 +1383,164 @@ $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 & $py .\control.py $Board --shutdown
 ```
 
-**Auto** applies when the supervisor starts. After a reboot the first PC connection launches it. **Retry** allows three restarts after failures, five seconds apart. Run trusted scripts only. They share one account and can consume RAM or use the network.
+**Auto** applies when the supervisor starts. Without the optional boot setup, the first PC connection after reboot launches it. **Retry** allows three restarts after failures, five seconds apart. Run trusted scripts only. They share one account and can consume RAM or use the network.
 
-Record the binary size, UID, PID before and after reconnect, and any errors in `S31-TODO.md`. The Linux host tests used socket pairs for the supervisor transport and simulated browser elements. RV32 compilation, the on-board socket and privilege change, live browser operation and reconnect behavior still need hardware validation.
+Record the binary size, UID, PID before and after reconnect, and any errors in `S31-TODO.md`. The Linux host tests used socket pairs for the supervisor transport and simulated browser elements. The fixed RV32 supervisor and browser ran on this board. Verify the job UID and reconnect behavior with a managed job in a separate test.
+
+### Start NTP and Control Center at boot
+
+This is optional for the RC1 N32R32 with the idle-fix supervisor already installed. The board can run **Auto** apps with the PC off. The browser still runs on Windows over SSH. The old web dashboard stays off unless you start it separately.
+
+**Before enabling** · In a fresh PowerShell window, run `$Helpers = (Resolve-Path .\scripts\helpers).Path` from the checkout root. Use [s31-boot.py](../../scripts/helpers/s31-boot.py) from this checkout. Review the **Auto** switches under **Applications**. Leave them off for the first test unless you want those scripts to run unattended. Close the PC launcher with Ctrl+C. Use the PC that already knows the verified SSH host key. Substitute the current board address.
+
+**Windows PowerShell**
+
+```powershell
+Set-Location "$Helpers"
+$Board = Read-Host "Current S31 IPv4 address"
+$py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
+& $py .\s31-boot.py $Board status
+```
+
+Use `s31-boot v3` for the current helper. The original v2 boot installation is compatible. If you see `stat: not found`, replace any earlier helper with v3 and repeat `status`. The first helper relied on a command missing on this RC1 board. Those warnings alone do not indicate a mount failure. Versions 2 and 3 use `ls -ldn` to check numeric ownership and permissions in both setup and the boot program. If either check still fails, keep the output and investigate before enabling startup.
+
+Look for both checks marked `OK`, then `program=stock` with `enabled=0` or the previously installed `program=s31-boot`. If a custom program is present, keep it and review how to combine the two before continuing. A missing boot record is normal before the first reboot.
+
+```powershell
+& $py .\s31-boot.py $Board enable
+```
+
+Check for `NTP enabled=1` and `User app enabled=1 program=s31-boot`. The helper keeps the configured NTP server and timezone. It enables NTP if needed and schedules the supervisor for the next boot. It leaves running apps alone. If setup fails or SSH drops, check status again before rebooting. A partially completed setup may have saved only one service.
+
+**S31 shell** · When active work is finished, reboot once. SSH will disconnect.
+
+```sh
+sync
+reboot
+```
+
+**Verify before opening Control Center.** Allow about two minutes for startup and DHCP. If the IP changed, update `$Board`. In the same PowerShell window in `scripts/helpers` run the following.
+
+```powershell
+& $py .\s31-boot.py $Board status
+```
+
+| Check | What proves it worked |
+|---|---|
+| Clock | `NTP enabled=1`, a process ID and UTC close to a trusted clock. Allow extra time for DNS and synchronization. |
+| Boot attempt | `OK cc1 replied` confirms the startup program reached the supervisor. Look for `Python ready` before using Python apps. |
+| Still running | One `s31cc` PID with the launcher closed, plus `Control socket present`. A PC session can add a second relay PID. |
+
+Use the normal `control.py` command to open the browser afterward. An SSH login alone does not start the supervisor. A script that requires accurate timestamps must wait for a valid clock because NTP synchronization can finish after apps start.
+
+**Undo** · From `scripts/helpers` run `& $py .\s31-boot.py $Board disable-cc`. This disables future automatic launches, restores the stock startup program and leaves NTP, app policies and live jobs alone. From the Control Center folder, `& $py .\control.py $Board --shutdown` stops current jobs and the supervisor for this session. A future PC connection can launch it again. To turn off NTP separately, run `esp32-config nonint do_ntp disable` on the S31.
+
+**How the startup sequence works**
+
+1. `S00persist` reads `/persist/etc/fstab.extra`. The existing RC1 entry mounts `mtd:storage` at `/mnt`. The helper leaves the mount table and Wi-Fi settings alone.
+2. `S47ntpd` reads `/etc/default/ntpd`. The helper uses `esp32-config nonint do_ntp enable` only when disabled. If already enabled with no process, it requests a service start. Configuration files are linked into `/persist/etc`.
+3. `S95userapp` reads `/etc/default/userapp` and launches `/usr/local/bin/startup-program` in the background. Setup checks the persistent links, hashes the existing program against the stock RC1 text or this helper’s version, and publishes verified files by rename under `/persist`. No kernel rebuild, cron job or change to the read-only init scripts is required.
+4. The launcher checks the writable JFFS2 mount and root ownership and permissions on the executable and its parent directories. It tries up to 30 times at two-second intervals for a WLAN IPv4 address. Offline it uses `0.0.0.0` as a telemetry label. It prepares Python as root as the PC launcher does. Shell apps can still run if Python is unavailable.
+5. The launcher sends one `hello` request to the local relay, checks the `cc1` reply, records the result in `/run/s31-boot.status` and exits. The supervisor uses its existing lock and Unix socket. The transient userapp PID file is removed if it belongs to this launcher. Use the boot record, socket and live PIDs to check it. The init script’s own status tracks the short-lived launcher. There is no watchdog restarting a deliberately stopped supervisor.
+
+**USB recovery** · If a managed app interferes with networking, check `cat /run/s31-boot.status` and `cat /etc/default/userapp` on the serial console. For this helper’s hook, run `esp32-config nonint do_startup disable`, then `sync` and `reboot` when safe. This prevents the next automatic launch. Review Auto policies before reopening the browser. Use `disable-cc` to restore the stock program when SSH is available.
+
+**Update check** · Back up both partitions before flashing. Retaining `/persist` keeps the service flags, NTP configuration, hook and mount entry on compatible images. Retaining `mtd:storage` keeps the installed executable and apps. Check both ranges even on a no-erase update. Confirm mounts and the boot record before opening the UI.
+
+**Test boundary** · The RC1 init scripts were exercised with a simulated filesystem and process launcher. The host build answered the startup request over the socket-pair test transport. Setup, repeated enable, rollback, custom hook refusal, missing storage, delayed DHCP, offline fallback and unavailable Python passed host tests. The first live status showed NTP running, the stock startup program disabled and zero Auto policies. Version 2 passed simulated setup, launch and rollback without `stat`. On the N32R32, v2 passed the persistent link and storage checks before and after enabling the hook. The user app changed from `enabled=0 program=stock` to `enabled=1 program=s31-boot`. The existing NTP and supervisor PIDs stayed the same. The first reboot confirmed offline startup. The later v3 reboot confirmed unattended recovery. A cold boot with an Auto app remains to be tested.
+
+**First reboot with the hook enabled.** The board associated about 63 seconds after boot and logged `PREV_AUTH_NOT_VALID` at 66 seconds. The supplied log showed no later association attempt. At roughly 3½ minutes, the USB console showed `OK cc1 replied, IP label 0.0.0.0, Python ready`, one supervisor PID and an ntpd PID. UTC still showed January 1970. The hook worked offline. The subsequent profile listing confirmed `[TEMP-DISABLED]` on the only saved profile. The cause of the hold remains open.
+
+**Recovery on the same boot.** As in the [earlier recovery](#first-split-boot-on-the-n32r32), selecting profile 0 once restored the connection. The supplicant reported re-enablement, completed WPA key negotiation and reached `COMPLETED`. The existing DHCP client was running. IPv4 and the default route returned. All five gateway pings succeeded, averaging 37.880 ms. Both service PIDs remained unchanged. UTC still showed 1970 at 00:07:50 and 00:08:31 on the board clock. Both readings reflect time since boot. The configured server name resolved and both ping requests received replies. The next `date -u` showed 2026-12-31 01:50:12 UTC without a manual NTP restart. This confirms automatic clock recovery after a manual Wi-Fi retry. The exact time to synchronize was not measured. The only log line matching `grep -i ntp` was an unrelated kernel message containing “Mountpoint”.
+
+### Optional Wi-Fi retry at boot
+
+On the first RC1 reboot, the board started offline. After one manual Wi-Fi retry, the PC reached the board over SSH. The same supervisor and NTP process IDs were present, the control socket existed and UTC had recovered. The saved `IP label 0.0.0.0` describes the initial launch. Version 3 shows the current address separately under `Live wlan0 IPv4`. Status checks the socket file. Open the normal PC launcher to test the full browser session.
+
+**Opt in on a connected board.** Replace any earlier helper with `s31-boot.py` v3. Leave the existing boot setup enabled. From the same PowerShell window in `scripts/helpers`, run the following.
+
+```powershell
+& $py .\s31-boot.py $Board status
+```
+
+Check for v3, both checks marked OK and `User app enabled=1 program=s31-boot`. With one connected profile numbered 0, enable retries for the next boot.
+
+```powershell
+& $py .\s31-boot.py $Board wifi-on
+```
+
+Expect `Wi-Fi boot retry: on`. The helper verifies the installed hook before replacing it. It leaves the current connection, credentials and NTP settings alone. It does not reboot. When ready, stop active work, run `sync` then `reboot` on the S31, and allow up to five minutes. Check status again before opening Control Center. If SSH is unavailable, use USB serial.
+
+```sh
+cat /run/s31-wifi.log
+cat /run/s31-boot.status
+wpa_cli -i wlan0 status
+ip -4 addr show wlan0
+ip route
+date -u
+```
+
+The helper checks about 20, 60 and 140 seconds after the startup hook begins. It can request up to three retries of profile 0 using the same `select_network 0` operation that recovered this board manually. It requires one temporarily disabled profile, a disconnected supplicant, an enabled interface without carrier and no IPv4 address. An accepted request means the command ran. Look for `WPA completed`, an address and a default route to verify recovery. A healthy boot may show no attempts. The worker exits after its startup checks. The small log in RAM disappears on reboot.
+
+**Manual testing.** A deliberate disconnect can look like a temporary hold. Run `touch /run/s31-wifi.pause` over USB before manually disconnecting during the startup window. This blocks pending retries until reboot. The helper skips explicitly disabled profiles and multiple networks. It does not monitor later outages.
+
+**Rollback.** Run `& $py .\s31-boot.py $Board wifi-off` in `scripts/helpers` to restore the standard v2 hook while keeping Control Center and NTP enabled. Keep the v3 helper while retries are enabled because v2 does not recognize the optional hook. The separate `disable-cc` action removes the entire managed hook, including retries. A compatible update must retain both the settings and storage partitions.
+
+**Validation boundary.** Host simulations covered the single-profile retry, a healthy link, a connection restored during inspection, a persistent hold, a rejected request, an explicit pause, administrative down, other profile flags, multiple profiles, repeated activation and exact v2 rollback. The first live v3 retry passed on the N32R32. The underlying cause of the initial hold remains open.
+
+**First live v3 reboot** · The first association ended in deauthentication. The RAM log recorded the worker starting at 69.49 seconds of uptime, the first retry accepted at 96.00 seconds, and WPA completion observed at 139.44 seconds. The last timestamp marks when the worker checked. The connection may have completed earlier. The board reported `wpa_state=COMPLETED` and an IPv4 address matching the Control Center boot label. The supervisor replied and Python was ready. No manual Wi-Fi command was needed.
+
+**Local time** · The clock read 02:34:29 UTC on December 31, 2026, equivalent to 20:34:29 CST on December 30 in US Central time. Both `date -u` and the PC boot helper deliberately print UTC. Run `date` on the S31 to check the local display. If needed, set it once with `esp32-config timezone America/Chicago`.
+
+### Test a Python app at boot
+
+Use [s31-heartbeat.zip](../../scripts/helpers/s31-control/examples/s31-heartbeat.zip) from `scripts/helpers/s31-control/examples` with the idle-fix Control Center and the enabled boot hook. Keep the ZIP intact. This is a Python app for the S31. The existing Windows launcher imports it. No compiler, extra Python packages, network access from the app or firmware changes are needed.
+
+**First run** · Close any existing launcher. In a new PowerShell window, set `$Helpers = (Resolve-Path .\scripts\helpers).Path` from the checkout root. Check the boot record and start a browser session. Substitute the board’s current IPv4 address. The first command that contacts the board should report one supervisor, the socket and `Python ready`.
+
+```powershell
+$Board = Read-Host "Current S31 IPv4 address"
+$py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
+& $py "$Helpers/s31-boot.py" $Board status
+& $py "$Helpers/s31-control/control.py" $Board
+```
+
+1. Choose **Applications → Import ZIP**, select `s31-heartbeat.zip`, review `heartbeat.py` and choose **Install script**. Leave **Auto** and **Retry** off. If the name is taken, inspect the existing file first.
+2. Choose **Start** and **Logs** for `heartbeat.py`. With **Follow** checked, look for at least two lines about ten seconds apart. Allow extra time for the first Python launch. The app checks both real and effective UID. If either differs from 61031 it exits with a STOP message. For any error, leave Auto off and save the log.
+3. Expect `uid=61031`, a stable PID and increasing `beat` and `age`. The `parent` value should match the supervisor PID. The `started_at` field is the approximate time in seconds on the board’s monotonic clock when the script began. It stays fixed even if NTP corrects the date.
+4. Leave **Auto** and **Retry** off. Note the latest beat, PID, parent and start time. With the app running, press Ctrl+C in the PC launcher and wait 30 seconds. On the USB console run `pidof s31cc` and `ps | grep '[h]eartbeat[.]py'`. Expect the parent PID and one heartbeat process. Run the same PowerShell launcher command again. Open **Logs** without pressing **Start**. The PID, parent and start time should match. Confirm the count and age advanced during the disconnect.
+5. Choose **Stop** and wait for the script to stop. Enable **Auto** only and wait for the saved policy message. Keep **Retry** off so a failure stays visible. Press Ctrl+C in the Windows launcher. The saved policy starts the app on the next supervisor launch.
+
+**Check the saved policy** · At the S31 USB prompt, run the following before rebooting.
+
+```sh
+cat /mnt/control/.heartbeat.py.cfg
+echo
+```
+
+Expect `10` for Auto on and Retry off. The file has no trailing newline. If the file is missing or the value differs, check the application name and policy in Control Center before rebooting. Leave the launcher closed for the boot test.
+
+**Prove unattended startup** · Finish any other active work. Run `sync` then `reboot` on the S31. Leave the PC launcher closed. Once the board has started, run these read-only commands over USB serial. If the startup record is still waiting for Wi-Fi or preparing Python, give it time and check again.
+
+```sh
+cat /run/s31-boot.status
+pidof s31cc
+ps | grep '[h]eartbeat[.]py'
+```
+
+Expect one supervisor and one Python heartbeat. Record the Python PID **before reconnecting**. PIDs can change or be reused across boots. Compare the post-boot USB reading with the next browser session on that same boot. If the process listing is blank, capture the boot record and run `ps` to check for a shortened command line. Keep the launcher closed while collecting evidence. A PC connection can start a stopped supervisor and its Auto apps.
+
+Run the PowerShell commands again. In **Applications → heartbeat.py → Logs**, verify the PID matches the post-boot USB reading and the count advances. Leave the script running, press Ctrl+C in PowerShell, wait 20 seconds and reconnect. The PID and `started_at` must stay the same across that disconnect and the count should have increased. A second `s31cc` during a PC session can be the relay. Only one heartbeat should run.
+
+**Cleanup** · Clear **Auto**, wait for the saved policy message, then choose **Stop**. Remove the stopped file under **Files** if desired. Save any useful log lines first. The supervisor keeps its last 8 KiB of app output in RAM. The app writes no heartbeat files. A separate cold power-on test can be done with Auto still enabled after a clean shutdown.
+
+**Host test scope** · The idle-fix package reader accepted the exact ZIP with Auto and Retry off. The unmodified app refused the host UID. A separate test simulated UID 61031 and a monotonic clock. The host supervisor test used socket pairs and a disposable copy with the expected UID set to the host user. It verified two beats, automatic startup after a supervisor restart, rejection of a duplicate launch and cleanup.
+
+**First manual run on RC1** · The Python app reported five beats at ages 0, 10, 20, 30 and 40 seconds. PID 333, UID 61031, parent PID 298 and start time 7013 seconds stayed constant. This confirms the app ran under the expected account. The next test confirmed that the heartbeat survived closing the PC launcher.
+
+**Disconnect and memory sample** · USB showed one supervisor (298) and the same Python 3.14 process (333) running as UID 61031. The user saw continuing log output after reconnecting. With the launcher closed, the one-thread Python process reported 5,664 KiB resident (5.53 MiB), 6,804 KiB virtual and 6,948 KiB peak virtual size. The board reported 19 MiB available, 8 MiB free and no swap. RSS includes shared pages. A single reading cannot establish the memory cost of another app.
+
+**First unattended Python start** · The owner confirmed that the heartbeat ran after reboot with Auto configured on the N32R32. This establishes the reboot result. Compare the USB PID with the browser log on this boot to check continuity. A full power cycle remains a separate test.
 
 ### Check the live hardware inventory
 
@@ -1283,7 +1549,7 @@ After the application test, open **Hardware → Refresh → Export report**. Sav
 **Windows PowerShell · standalone discovery**
 
 ```powershell
-Set-Location "$HOME\Downloads\s31-control"
+Set-Location "$Helpers/s31-control"
 $Board = Read-Host "Current S31 IPv4 address"
 & "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe" .\discovery.py $Board
 ```

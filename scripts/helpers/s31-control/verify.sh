@@ -8,6 +8,7 @@ gcc -I"$tmp" -Wall -Wextra -Werror -std=c11 -Os control.c -o "$tmp/compile-only"
 gcc -I"$tmp" -Wall -Wextra -Werror -std=c11 -Os test-radio.c -o "$tmp/test-radio"
 "$tmp/test-radio"
 bash build.sh --host
+python3 test_idle.py
 python3 tests_api.py
 python3 test.py "$@"
 if command -v node >/dev/null; then

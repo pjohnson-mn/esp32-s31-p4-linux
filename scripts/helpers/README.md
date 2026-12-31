@@ -20,6 +20,24 @@ $Board = Read-Host "Current S31 IPv4 address"
 
 Keep the same dashboard running during the CPU check. The fraction uses both cores. For Control Center, leave PowerShell open and use the private URL printed by the launcher. Closing the launcher leaves the supervisor on the board. Run discovery from a private working directory if you plan to retain the report. Review output before sharing it.
 
+## Startup and diagnostics
+
+In PowerShell, stay in `scripts/helpers` and use the same `$Board` as above. Set `$py` to your Python executable.
+
+```powershell
+$py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
+& $py .\s31-boot.py $Board status
+```
+
+| Helper | When to use it |
+| --- | --- |
+| [s31-boot.py](s31-boot.py) | Check the RC1 N32R32 boot configuration. Read the [setup and rollback steps](../../guides/s31/OWNERS_MANUAL.md#start-ntp-and-control-center-at-boot) before enabling unattended apps or Wi-Fi retries. |
+| [s31-watch.py](s31-watch.py) | Run `& $py .\s31-watch.py $Board` for ping and SSH greeting checks. Add `--http` only for the original dashboard on port 8080. Keep logs with IP addresses private. |
+| [s31-baseline.py](s31-baseline.py) | Run `& $py .\s31-baseline.py $Board` to compare two quiet intervals with fixed work on each core. |
+| [s31-accounting.py](s31-accounting.py) | Run `& $py .\s31-accounting.py $Board` to compare CPU ticks, interrupt rates and elapsed time under load. |
+
+Stop the watcher and pause browser polling before measuring CPU. Run the two measurement scripts separately. For an unattended app test, review [heartbeat.py](s31-control/examples/heartbeat.py) and import [s31-heartbeat.zip](s31-control/examples/s31-heartbeat.zip) using the [manual](../../guides/s31/OWNERS_MANUAL.md#test-a-python-app-at-boot).
+
 ## What runs where
 
 | Files | Environment and purpose |

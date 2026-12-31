@@ -1,21 +1,53 @@
 # S31 Control Center
 
-> **Repository checkout.** Work from this folder with all its files. Skip ZIP extraction and the Downloads folder changes in the examples. Use your actual IP in place of documentation addresses.
+> **Repository checkout.** Work from this folder with all its files. Use your actual IP in place of documentation addresses.
 
 Developer build for the Waveshare ESP32-S31-Zero N32R32 with RC1 split storage. Start with the Control Center, then collect the hardware inventory. No reflash, firewall change or extra package on the board is required. Keep the original read-only dashboard. Its port 8080 and files remain unchanged.
 
 Open **S31-Control-Preview.html** locally for a simulated tour. No scripts execute there. The demo uses synthetic data and keeps edits only until reload. ZIP inspection and real hardware reports require the launcher.
 
-## 2 · Install and launch
+## Update an existing installation to fix high idle CPU
+
+This package changes the S31 Control Center supervisor only. It leaves the read-only dashboard on port 8080, the kernel, Wi-Fi settings, stored scripts and saved application policies in place.
+
+1. Save any wanted application logs and unsaved editor changes. Close the PC launcher with Ctrl+C. The shutdown command below stops managed jobs and discards their in-memory logs. Only jobs marked **Auto** will start on the next launch.
+2. Open PowerShell in `scripts/helpers/s31-control` and run the following commands. It builds before stopping anything. Keep the PC online and allow the SSH password prompts.
+
+```powershell
+$Board = Read-Host "Current S31 IPv4 address"
+$py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
+wsl.exe -d Debian -- bash ./build.sh
+if ($LASTEXITCODE -ne 0) { throw "Build failed. No changes made on the S31." }
+& $py .\control.py $Board --shutdown
+if ($LASTEXITCODE -ne 0) { throw "Check the supervisor over USB before continuing." }
+Start-Sleep -Seconds 5
+& $py .\control.py $Board --install --replace
+```
+
+If the old supervisor is already stopped, the shutdown step is harmless. If the upload is interrupted, check connectivity and retry the install command from this folder. Use this folder for future rebuilds. Reinstalling the original executable reintroduces the bug.
+
+### Check the result over USB
+
+With no managed apps active, close the Windows launcher with Ctrl+C once the updated UI opens. The supervisor stays on the board. Run these commands on the S31.
+
+```sh
+pidof s31cc
+top -b -d 5 -n 3 | grep -E 'CPU:|s31cc|s31dash'
+```
+
+Look at the later samples. The idle supervisor should sleep and use little CPU. Keep tracking HTTP and SSH separately. The CPU fix alone does not establish the cause of network timeouts.
+
+### What changed
+
+An empty app slot held descriptor 0, which the supervisor had opened on /dev/null. Treating it as an app pipe caused the supervisor to close its own input and repeatedly poll invalid descriptors. The fix initializes and resets unused pipes to -1 and polls only live jobs. The new test_idle.py checks idle CPU and standard input before and after deleting a script. It is part of verify.sh.
+
+## Install and launch
 
 Use Windows OpenSSH with the board’s host key already verified, the Python environment from the dashboard and the same RC1 compiler in Debian WSL. Use the current board address. On a first SSH connection compare the host fingerprint over USB before accepting it. The installer refuses unknown or changed keys.
 
-Save s31-control.zip in Downloads. Run once in PowerShell.
+Run once in PowerShell from `scripts/helpers/s31-control`.
 
 ```powershell
-Set-Location "$HOME\Downloads"
-Expand-Archive .\s31-control.zip -DestinationPath .
-Set-Location .\s31-control
 $Board = Read-Host "Current S31 IPv4 address"
 $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 wsl.exe -d Debian -- bash ./build.sh
@@ -24,7 +56,7 @@ if ($LASTEXITCODE -eq 0) {
 }
 ```
 
-The archive contains the s31-control folder. The build uses the dashboard’s default Buildroot output. Set OUT or S31_CC in WSL if you moved the toolchain. The installer checks the RISC-V executable and its SHA-256 digest, uploads it once to /mnt/apps/s31cc, then opens a separate SSH session. Password authentication may prompt twice. The first Python mount after boot can take a while.
+The build uses the dashboard’s default Buildroot output. Set OUT or S31_CC in WSL if you moved the toolchain. The installer checks the RISC-V executable and its SHA-256 digest, uploads it once to /mnt/apps/s31cc, then opens a separate SSH session. Password authentication may prompt twice. The first Python mount after boot can take a while.
 
 Keep PowerShell open. The browser should open a private 127.0.0.1 link with a random port and session token. Keep the printed link private. If needed, paste the full link from PowerShell into a local browser. Reloading the same tab retains the token. Closing a browser tab leaves the launcher running.
 
@@ -40,7 +72,6 @@ Keep PowerShell open. The browser should open a private 127.0.0.1 link with a ra
 Ctrl+C closes the PC launcher and SSH relay. The supervisor is designed to keep managed apps alive on the board. Reconnect after a disconnect or board restart from PowerShell.
 
 ```powershell
-Set-Location "$HOME\Downloads\s31-control"
 $Board = Read-Host "Current S31 IPv4 address"
 $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 & $py .\control.py $Board
@@ -52,7 +83,7 @@ To stop the supervisor and all its managed jobs, close the launcher with Ctrl+C,
 & $py .\control.py $Board --shutdown
 ```
 
-Files and service preferences stay on flash. Application logs stay only in RAM. **Auto** starts selected jobs when the supervisor launches, including the first PC connection after reboot. The supervisor does not launch on board boot alone. **Retry** restarts a failed script after five seconds, with three retries. Running longer than one minute resets the failure counter. Stop cancels pending retries. Use foreground scripts. A program that starts its own separate session can escape process-group cleanup.
+Files and service preferences stay on flash. Application logs stay only in RAM. **Auto** starts selected jobs when the supervisor launches, including the first PC connection after reboot if it has not started already. To start it without a PC, follow the [RC1 boot instructions](../../../guides/s31/OWNERS_MANUAL.md#start-ntp-and-control-center-at-boot) and [test the Python heartbeat](../../../guides/s31/OWNERS_MANUAL.md#test-a-python-app-at-boot). **Retry** restarts a failed script after five seconds, with three retries. Running longer than one minute resets the failure counter. Stop cancels pending retries. Use foreground scripts. A program that starts its own separate session can escape process-group cleanup.
 
 For updates, stop the supervisor first, build the new version and use **--install --replace**. For removal, download wanted files, clear Auto and remove unwanted files individually in Files, shut down the supervisor and remove only /mnt/apps/s31cc over SSH. No boot entries need cleanup.
 
@@ -79,14 +110,13 @@ For updates, stop the supervisor first, build the new version and use **--instal
 
 Use sh for a shell entry. The other restart choice is on-failure. The delay is fixed at five seconds.
 
-## 1 · Hardware discovery
+## Hardware discovery
 
 Open **Hardware → Export report**. Review the raw paths and active console before connecting hardware. The inventory reads metadata only. It never opens peripheral device nodes, requests GPIO lines, samples ADC voltage, scans bus addresses or changes the kernel configuration.
 
 To run the same inventory independently from PowerShell, even before building, run the following from the extracted directory. This command sends the shell script through SSH, then writes the JSON report on the PC.
 
 ```powershell
-Set-Location "$HOME\Downloads\s31-control"
 & "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe" .\discovery.py (Read-Host "Current S31 IPv4 address")
 ```
 

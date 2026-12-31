@@ -1,10 +1,10 @@
 # ESP32-S31-Zero owner’s manual
 
-**Waveshare N32R32 · Linux 6.18 · RC1 · 29 December 2026**
+**Waveshare N32R32 · Linux 6.18 · RC1 · 30 December 2026**
 
 For the 32 MiB flash / 32 MiB PSRAM board running `s31-n32r32-v0.1.0-rc1` with split Python storage. The examples assume a working installation. The three 16 MB boards need a separate layout check before deployment.
 
-[Connect](#connect) · [Wi-Fi](#wi-fi) · [Status tools](#status-tools) · [Upload and run](#upload-and-run) · [Storage](#storage) · [Recovery](#recovery) · [Native C](#native-c) · [Web dashboard](#web-dashboard) · [Control Center](#control-center) · [Hardware discovery](#hardware-discovery)
+[Connect](#connect) · [Wi-Fi](#wi-fi) · [Network time](#network-time) · [Status tools](#status-tools) · [Upload and run](#upload-and-run) · [Storage](#storage) · [Recovery](#recovery) · [Native C](#native-c) · [Web dashboard](#web-dashboard) · [Control Center](#control-center) · [Boot setup](#start-ntp-and-control-center-at-boot) · [Python boot test](#test-a-python-app-at-boot) · [Hardware discovery](#hardware-discovery)
 
 **Public edition.** Use your board’s current address and replace `YOUR_WINDOWS_USER` with your own Windows profile folder. The `192.0.2.x` addresses are examples. For the repository versions of the dashboard and Control Center, use their folders under `scripts/helpers/` in place of extracted ZIPs. Run each build from its own folder. See [the field guide](NOOB_S31_LINUX.md) and [hardware checklist](S31-TODO.md).
 
@@ -26,6 +26,7 @@ df -h /mnt
 | See the AP and signal | `iw dev wlan0 link` | SSID, AP address, signal in dBm, RX and TX rates |
 | Check authentication | `wpa_cli -i wlan0 status` | `wpa_state=COMPLETED` |
 | Find the gateway | `ip route` | `default via … dev wlan0` |
+| Check [network time](#network-time) | `date -u` | Current UTC date and time after Wi-Fi connects |
 | Check SSH | `s31-ssh status` | `SSH running` and the server fingerprint |
 | Check both cores after installing the [native monitor](#native-c) | `/mnt/apps/s31mon` | Five readings of CPU and available RAM |
 | See usable RAM | `free -h` | The `available` column |
@@ -124,6 +125,59 @@ iw dev wlan0 station dump | grep -E 'authorized:|tx packets:|tx retries:|tx fail
 ```
 
 Compare changes in retries and failures while connected to the same AP. A rising retry count can explain slow uploads even when short pings succeed. Counters may reset on reconnection.
+
+## Network time
+
+**Enable NTP once.** On the RC1 N32R32, the built-in client starts automatically on subsequent boots when enabled. Both dashboards and the PC can be off. The board may briefly show January 1970 while it waits for Wi-Fi, DNS and a time server. Wait for a correct date before relying on log timestamps. Earlier log entries keep their original dates.
+
+### Enable and check the clock
+
+**S31** · With Wi-Fi connected, run the first command once if NTP is disabled. It saves the setting and starts the service. The RC1 default server is `pool.ntp.org`.
+
+```sh
+esp32-config nonint do_ntp enable
+```
+
+After a reboot or firmware update, give Wi-Fi and DHCP time to connect. Check the following before changing anything.
+
+```sh
+cat /etc/default/ntpd
+cat /etc/ntp.conf
+pidof ntpd
+date -u
+```
+
+Look for `ENABLED=1`, a server line and a process ID. Compare the UTC time with a trusted clock. A PID alone only confirms the client is running. If the date is correct, you are done. On the tested N32R32, NTP started at reboot while Wi-Fi was down. After the saved Wi-Fi profile was reselected, the clock synchronized automatically without a service restart.
+
+**Check local time** · Run `date` on the S31. Both `date -u` and the Windows boot helper deliberately show UTC, even with a local timezone configured. For example, 02:34 UTC on December 31 is 8:34 PM CST on December 30. If the local display already shows the right time, leave it alone.
+
+To set US Central time once, run these commands on the S31.
+
+```sh
+esp32-config timezone America/Chicago
+date
+date -u
+```
+
+RC1 saves the timezone under `/persist/etc`. The region uses CST in winter and CDT in summer. Leave NTP enabled.
+
+### Reboots and reflashing
+
+RC1 links `/etc/default/ntpd` and `/etc/ntp.conf` to their counterparts under `/persist/etc`. The boot script `/etc/init.d/S47ntpd` reads the saved enable flag. The timezone also uses persistent files.
+
+| What changed? | What to do |
+|---|---|
+| Reboot, reset or power cycle | Leave NTP enabled. The board reacquires the time after the network comes up. |
+| Compatible RC1 update that skips `/persist` | Run the checks above. You should not need to enable it again. The checked split installer verifies that `/persist` survives its writes. |
+| Full image, whole-chip erase, reformatted `/persist` or changed flash layout | Settings may be replaced or lost. Verify the layout and mount, restore Wi-Fi if needed, then check the NTP flag, server and timezone. Re-enable NTP if disabled. |
+
+**Before flashing**, keep a private backup. On this specific RC1 layout, `/persist` occupies 520 KiB from `0x20E000` through `0x28FFFF` inclusive. Check the actual write ranges, including any padding. A “no erase” option can still allow the tool to erase and overwrite sectors covered by a binary. A single full image written at offset zero can cover this partition. See [Espressif’s flash write guidance](https://docs.espressif.com/projects/esptool/en/latest/esp32/esptool/basic-commands.html). Other board layouts can differ.
+
+### If the clock stays in 1970
+
+1. Confirm that `df -h /persist` shows the persistent filesystem and that `/etc/default/ntpd` contains `ENABLED=1`.
+2. Check `ip route` and `cat /etc/resolv.conf`. A server name needs DNS. The network must allow NTP requests to UDP port 123 and the replies.
+3. After the network and DNS are ready, allow several minutes and recheck `date -u`. If the clock is still wrong, inspect `grep -i ntpd /var/log/messages | tail -20`. The client can synchronize without logging a message. If needed, run `esp32-config apply ntp` once to restart the enabled client and check the time again.
 
 ## Status tools
 
@@ -226,7 +280,7 @@ Look for `mtd:storage /mnt jffs2 rw,...`. If the first command prints nothing, s
 | `/mnt/config` | Your application settings | Persistent |
 | `/mnt/lib` | Your libraries. Configure the app’s import path as needed. | Persistent |
 | `/mnt/www` | Web assets. Copying files here does not start a web server. | Persistent |
-| `/persist` | Small system settings, Wi-Fi and SSH state | Persistent, 520 KiB total |
+| `/persist` | Small system settings, Wi-Fi, SSH, [NTP and timezone](#network-time) | Persistent, 520 KiB total |
 | `/tmp` | Small scratch files and short diagnostic logs | RAM-backed, cleared on reboot |
 | `/` | Installed system image | Read-only SquashFS |
 
@@ -249,6 +303,21 @@ Use the **USB serial console** for network changes. Check one symptom at a time.
 Test-NetConnection -ComputerName $Board -Port 22
 ssh -o ConnectTimeout=10 "root@$Board"
 ```
+
+### Monitor SSH without the web dashboard
+
+**Windows PowerShell** · The current `s31-watch.py` uses ping and SSH by default. Neither dashboard has to be running. Stop an older monitor with **Ctrl+C** and save the current script under its exact name in Downloads. Check the board address first.
+
+```powershell
+Set-Location "$HOME\Downloads"
+$Board = Read-Host "Current S31 IPv4 address"
+$py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
+& $py .\s31-watch.py $Board --once
+```
+
+Expect `PING` and `SSH` results. Remove `--once` to keep monitoring. The monitor checks ping every five seconds, reads the SSH greeting every minute and checks SSH again when ping changes state. It does not sign in. Dropbear may log pre-authentication exits. The log uses the PC clock and appears in the current folder. If the network blocks ping, use `--no-ping --ssh-every 30`.
+
+If the banner says `HTTP every 5 seconds`, the old script is running. Check for a duplicate download such as `s31-watch (1).py`. Only add `--http` when testing the original dashboard on port 8080. With that server stopped, Windows error 10061 on HTTP is expected. A simultaneous `SSH OK greeting_received` means the SSH server answered that probe.
 
 ### No Wi-Fi or no IPv4 address
 
@@ -430,20 +499,18 @@ If the viewer cannot connect, compare its IP with the startup message. Check the
 
 ## Control Center
 
-Use `s31-control.zip` to manage Python and shell scripts from Windows. Keep the [web dashboard](#web-dashboard) for read-only monitoring at port 8080. Control Center uses a private PC browser page and an SSH session. It leaves the dashboard, Wi-Fi settings and boot scripts alone.
+Control Center manages Python and shell scripts through a private PC browser page and an SSH session. It works independently of the optional [web dashboard](#web-dashboard). Leave port 8080 closed when you only use Control Center. See [Monitor SSH without the web dashboard](#monitor-ssh-without-the-web-dashboard).
 
-**Developer build** · Host tests passed with an emulated socket transport and simulated UI elements. The first RV32 build, browser session, privilege check and reconnect on the physical N32R32 remain open in `S31-TODO.md`. The included `S31-Control-Preview.html` shows simulated data offline.
+Use the current supervisor for new installations. On the N32R32 the corrected supervisor slept after the PC disconnected and showed 0% CPU in the observed `top` samples. The included `S31-Control-Preview.html` shows simulated data offline.
 
 ### Install Control Center once
 
-Save the ZIP in Downloads. Confirm the [storage mount](#storage), [Windows SSH login](#windows-ssh) and current IP. Use the Python environment and Debian WSL compiler from the dashboard setup. Verify the SSH fingerprint over USB before accepting a new key.
+Open PowerShell at the root of the checkout. Run `$Helpers = (Resolve-Path .\scripts\helpers).Path` once per window for the Control Center, boot and hardware checks below. For an existing installation, follow the [upgrade instructions](../../scripts/helpers/s31-control/README.md#update-an-existing-installation-to-fix-high-idle-cpu). Confirm the [storage mount](#storage), [Windows SSH login](#windows-ssh) and current IP. Use the Python environment and Debian WSL compiler from the dashboard setup. Verify the SSH fingerprint over USB before accepting a new key.
 
 **Windows PowerShell**
 
 ```powershell
-Set-Location "$HOME\Downloads"
-Expand-Archive .\s31-control.zip -DestinationPath .
-Set-Location .\s31-control
+Set-Location "$Helpers/s31-control"
 $Board = Read-Host "Current S31 IPv4 address"
 $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 wsl.exe -d Debian -- bash ./build.sh
@@ -452,14 +519,14 @@ if ($LASTEXITCODE -eq 0) {
 }
 ```
 
-The archive includes its folder. The installer checks the RV32 build, uploads `/mnt/apps/s31cc` and launches it over SSH. Password login may prompt twice. Leave PowerShell open. If the browser does not start, open the complete `127.0.0.1` link printed in that window. It contains a private session token.
+The installer checks the RV32 build, uploads `/mnt/apps/s31cc` and launches it over SSH. Password login may prompt twice. Leave PowerShell open. If the browser does not start, open the complete `127.0.0.1` link printed in that window. It contains a private session token.
 
 ### Start or stop a session
 
 **Windows PowerShell** · Use this after installation, a lost connection or a board restart. Update the IP if DHCP changed it.
 
 ```powershell
-Set-Location "$HOME\Downloads\s31-control"
+Set-Location "$Helpers/s31-control"
 $Board = Read-Host "Current S31 IPv4 address"
 $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 & $py .\control.py $Board
@@ -471,8 +538,150 @@ $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 | Stop one script | Choose **Applications → Stop**. This also cancels pending retries. |
 | Stop all managed jobs and the supervisor | After Ctrl+C, run `& $py .\control.py $Board --shutdown` in the same window. Wait five seconds. |
 | Update the supervisor | Shut it down first. Build the updated package in WSL and, only after success, run `& $py .\control.py $Board --install --replace` from its folder. |
-| Start a script automatically | Enable **Auto** after testing it. This runs it when the supervisor launches. After a reboot, connect once to start the supervisor. |
+| Start a script automatically | Enable **Auto** after testing it. This runs it when the supervisor launches. With [boot setup](#start-ntp-and-control-center-at-boot), the board starts it automatically. Otherwise, connect once after reboot. |
 | Retry failed scripts | Enable **Retry** for up to three retries, five seconds apart. A run longer than one minute resets the counter. |
+
+### Start NTP and Control Center at boot
+
+This is optional for the RC1 N32R32 with the idle-fix supervisor already installed. The board can run **Auto** apps with the PC off. The browser still runs on Windows over SSH. The old web dashboard stays off unless you start it separately.
+
+**Before enabling** · In a fresh PowerShell window, run `$Helpers = (Resolve-Path .\scripts\helpers).Path` from the checkout root. Use [s31-boot.py](../../scripts/helpers/s31-boot.py) from this checkout. Review the **Auto** switches under **Applications**. Leave them off for the first test unless you want those scripts to run unattended. Close the PC launcher with Ctrl+C. Use the PC that already knows the verified SSH host key. Substitute the current board address.
+
+**Windows PowerShell**
+
+```powershell
+Set-Location "$Helpers"
+$Board = Read-Host "Current S31 IPv4 address"
+$py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
+& $py .\s31-boot.py $Board status
+```
+
+Use `s31-boot v3` for the current helper. The original v2 boot installation is compatible. If you see `stat: not found`, replace any earlier helper with v3 and repeat `status`. The first helper relied on a command missing on this RC1 board. Those warnings alone do not indicate a mount failure. Versions 2 and 3 use `ls -ldn` to check numeric ownership and permissions in both setup and the boot program. If either check still fails, keep the output and investigate before enabling startup.
+
+Look for both checks marked `OK`, then `program=stock` with `enabled=0` or the previously installed `program=s31-boot`. If a custom program is present, keep it and review how to combine the two before continuing. A missing boot record is normal before the first reboot.
+
+```powershell
+& $py .\s31-boot.py $Board enable
+```
+
+Check for `NTP enabled=1` and `User app enabled=1 program=s31-boot`. The helper keeps the configured NTP server and timezone. It enables NTP if needed and schedules the supervisor for the next boot. It leaves running apps alone. On first setup, `Boot attempt this session: none recorded` is expected until reboot. With `Auto policy files: 0`, the supervisor should start without launching any managed scripts.
+
+If setup fails or SSH drops, check status again before rebooting. A partially completed setup may have saved only one service.
+
+**S31 shell** · When active work is finished, reboot once. SSH will disconnect.
+
+```sh
+sync
+reboot
+```
+
+**Verify before opening Control Center.** Allow about two minutes for startup and DHCP. If the IP changed, update `$Board`. In the same PowerShell window in `scripts/helpers` run the following.
+
+```powershell
+& $py .\s31-boot.py $Board status
+```
+
+| Check | What proves it worked |
+|---|---|
+| Clock | `NTP enabled=1`, a process ID and UTC close to a trusted clock. Allow extra time for DNS and synchronization. |
+| Boot attempt | `OK cc1 replied` confirms the startup program reached the supervisor. Look for `Python ready` before using Python apps. |
+| Still running | One `s31cc` PID with the launcher closed, plus `Control socket present`. A PC session can add a second relay PID. |
+
+Use the normal `control.py` command to open the browser afterward. An SSH login alone does not start the supervisor. A script that requires accurate timestamps must wait for a valid clock because NTP synchronization can finish after apps start.
+
+**Undo** · From `scripts/helpers` run `& $py .\s31-boot.py $Board disable-cc`. This disables future automatic launches, restores the stock startup program and leaves NTP, app policies and live jobs alone. From the Control Center folder, `& $py .\control.py $Board --shutdown` stops current jobs and the supervisor for this session. A future PC connection can launch it again. To turn off NTP separately, run `esp32-config nonint do_ntp disable` on the S31.
+
+**Reflashing** · Check the actual write ranges. A compatible update must preserve both `/persist` (boot settings, startup program and mount entry) and `mtd:storage` (the executable, scripts and policies under `/mnt`). Back up both privately before flashing. A no-erase option alone gives no guarantee. Recheck status after updating. If the storage mount is absent, check the storage instructions before reinstalling anything.
+
+**If SSH is unreachable after reboot**, use the USB serial console before launching Control Center.
+
+```sh
+cat /run/s31-boot.status
+pidof s31cc
+pidof ntpd
+date -u
+wpa_cli -i wlan0 status
+wpa_cli -i wlan0 list_networks
+```
+
+The first offline boot produced `OK cc1 replied, IP label 0.0.0.0, Python ready` and one supervisor PID. The local supervisor responded even though Wi-Fi had dropped. The NTP process was running but the clock still showed 1970. On this board, selecting the sole temporarily disabled profile once restored the connection. The clock still showed 1970 after the gateway began responding. Check `cat /etc/ntp.conf` and `cat /etc/resolv.conf`. If the server is a hostname, try `ping -c 1 -W 3 pool.ntp.org`, substituting the configured name. An IP in the ping header confirms name resolution even if ping gets no reply. It does not confirm NTP access. Allow several minutes after connectivity returns, then check `date -u` again before deciding whether to restart NTP.
+
+**Troubleshooting** · Check `cat /run/s31-boot.status` over USB or SSH. This record covers the most recent launch attempt during this boot. If it says `Waiting for wlan0 IPv4`, wait another minute. A label of `0.0.0.0` means the supervisor started offline. Once connected, use the actual DHCP address. To refresh the label, shut down and reconnect when it is safe to stop the jobs. If the clock is wrong, see [Network time](#network-time).
+
+### Optional Wi-Fi retry at boot
+
+On the first RC1 reboot, the board started offline. After one manual Wi-Fi retry, the PC reached the board over SSH. The same supervisor and NTP process IDs were present, the control socket existed and UTC had recovered. The saved `IP label 0.0.0.0` describes the initial launch. Version 3 shows the current address separately under `Live wlan0 IPv4`. Status checks the socket file. Open the normal PC launcher to test the full browser session.
+
+**Opt in on a connected board.** Replace any earlier helper with `s31-boot.py` v3. Leave the existing boot setup enabled. From the same PowerShell window in `scripts/helpers`, run the following.
+
+```powershell
+& $py .\s31-boot.py $Board status
+```
+
+Check for v3, both checks marked OK and `User app enabled=1 program=s31-boot`. With one connected profile numbered 0, enable retries for the next boot.
+
+```powershell
+& $py .\s31-boot.py $Board wifi-on
+```
+
+Expect `Wi-Fi boot retry: on`. The helper verifies the installed hook before replacing it. It leaves the current connection, credentials and NTP settings alone. It does not reboot. When ready, stop active work, run `sync` then `reboot` on the S31, and allow up to five minutes. Check status again before opening Control Center. If SSH is unavailable, use USB serial.
+
+```sh
+cat /run/s31-wifi.log
+cat /run/s31-boot.status
+wpa_cli -i wlan0 status
+ip -4 addr show wlan0
+ip route
+date -u
+```
+
+The helper checks about 20, 60 and 140 seconds after the startup hook begins. It can request up to three retries of profile 0 using the same `select_network 0` operation that recovered this board manually. It requires one temporarily disabled profile, a disconnected supplicant, an enabled interface without carrier and no IPv4 address. An accepted request means the command ran. Look for `WPA completed`, an address and a default route to verify recovery. On the first live recovery test, the log showed `Attempt 1 accepted` followed by `WPA completed`. A healthy boot may show no attempts. The worker exits after its startup checks. The small log in RAM disappears on reboot.
+
+**Manual testing.** A deliberate disconnect can look like a temporary hold. Run `touch /run/s31-wifi.pause` over USB before manually disconnecting during the startup window. This blocks pending retries until reboot. The helper skips explicitly disabled profiles and multiple networks. It does not monitor later outages.
+
+**Rollback.** Run `& $py .\s31-boot.py $Board wifi-off` in `scripts/helpers` to restore the standard v2 hook while keeping Control Center and NTP enabled. Keep the v3 helper while retries are enabled because v2 does not recognize the optional hook. The separate `disable-cc` action removes the entire managed hook, including retries. A compatible update must retain both the settings and storage partitions.
+
+### Test a Python app at boot
+
+Use [s31-heartbeat.zip](../../scripts/helpers/s31-control/examples/s31-heartbeat.zip) from `scripts/helpers/s31-control/examples` with the idle-fix Control Center and the enabled boot hook. Keep the ZIP intact. This is a Python app for the S31. The existing Windows launcher imports it. No compiler, extra Python packages, network access from the app or firmware changes are needed.
+
+**First run** · Close any existing launcher. In a new PowerShell window, set `$Helpers = (Resolve-Path .\scripts\helpers).Path` from the checkout root. Check the boot record and start a browser session. Substitute the board’s current IPv4 address. The first command that contacts the board should report one supervisor, the socket and `Python ready`.
+
+```powershell
+$Board = Read-Host "Current S31 IPv4 address"
+$py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
+& $py "$Helpers/s31-boot.py" $Board status
+& $py "$Helpers/s31-control/control.py" $Board
+```
+
+1. Choose **Applications → Import ZIP**, select `s31-heartbeat.zip`, review `heartbeat.py` and choose **Install script**. Leave **Auto** and **Retry** off. If the name is taken, inspect the existing file first.
+2. Choose **Start** and **Logs** for `heartbeat.py`. With **Follow** checked, look for at least two lines about ten seconds apart. Allow extra time for the first Python launch. The app checks both real and effective UID. If either differs from 61031 it exits with a STOP message. For any error, leave Auto off and save the log.
+3. Expect `uid=61031`, a stable PID and increasing `beat` and `age`. The `parent` value should match the supervisor PID. The `started_at` field is the approximate time in seconds on the board’s monotonic clock when the script began. It stays fixed even if NTP corrects the date.
+4. Leave **Auto** and **Retry** off. Note the latest beat, PID, parent and start time. With the app running, press Ctrl+C in the PC launcher and wait 30 seconds. On the USB console run `pidof s31cc` and `ps | grep '[h]eartbeat[.]py'`. Expect the parent PID and one heartbeat process. Run the same PowerShell launcher command again. Open **Logs** without pressing **Start**. The PID, parent and start time should match. Confirm the count and age advanced during the disconnect.
+5. Choose **Stop** and wait for the script to stop. Enable **Auto** only and wait for the saved policy message. Keep **Retry** off so a failure stays visible. Press Ctrl+C in the Windows launcher. The saved policy starts the app on the next supervisor launch.
+
+**Check the saved policy** · At the S31 USB prompt, run the following before rebooting.
+
+```sh
+cat /mnt/control/.heartbeat.py.cfg
+echo
+```
+
+Expect `10` for Auto on and Retry off. The file has no trailing newline. If the file is missing or the value differs, check the application name and policy in Control Center before rebooting. Leave the launcher closed for the boot test.
+
+**Prove unattended startup** · Finish any other active work. Run `sync` then `reboot` on the S31. Leave the PC launcher closed. Once the board has started, run these read-only commands over USB serial. If the startup record is still waiting for Wi-Fi or preparing Python, give it time and check again.
+
+```sh
+cat /run/s31-boot.status
+pidof s31cc
+ps | grep '[h]eartbeat[.]py'
+```
+
+The Python heartbeat successfully started after reboot on the tested RC1 N32R32. Expect one supervisor and one Python heartbeat. Record the Python PID **before reconnecting**. Leave **Start** and **Restart** alone when checking the log. PIDs can change or be reused across boots. Compare the post-boot USB reading with the next browser session on that same boot. If the process listing is blank, capture the boot record and run `ps` to check for a shortened command line. Keep the launcher closed while collecting evidence. A PC connection can start a stopped supervisor and its Auto apps.
+
+Run the PowerShell commands again. In **Applications → heartbeat.py → Logs**, verify the PID matches the post-boot USB reading and the count advances. Leave the script running, press Ctrl+C in PowerShell, wait 20 seconds and reconnect. The PID and `started_at` must stay the same across that disconnect and the count should have increased. A second `s31cc` during a PC session can be the relay. Only one heartbeat should run.
+
+**Cleanup** · Clear **Auto**, wait for the saved policy message, then choose **Stop**. Remove the stopped file under **Files** if desired. Save any useful log lines first. The supervisor keeps its last 8 KiB of app output in RAM. The app writes no heartbeat files. A separate cold power-on test can be done with Auto still enabled after a clean shutdown.
 
 ### Run the examples
 
@@ -510,7 +719,7 @@ Open **Hardware → Refresh → Export report** to download `s31-hardware-*.json
 **Windows PowerShell** · To collect the inventory independently, use the extracted package and a working SSH login. This also works without installing the supervisor. Substitute the board’s current IP.
 
 ```powershell
-Set-Location "$HOME\Downloads\s31-control"
+Set-Location "$Helpers/s31-control"
 $Board = Read-Host "Current S31 IPv4 address"
 & "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe" .\discovery.py $Board
 ```

@@ -1,8 +1,47 @@
 # S31 project checklist
 
-Waveshare ESP32-S31-Zero N32R32 · Linux 6.18 RC1 · 29 December 2026
+Waveshare ESP32-S31-Zero N32R32 · Linux 6.18 RC1 · 30 December 2026
 
-The next milestone is the first live Control Center run. Keep the existing read-only dashboard available for comparison. Run the two stages in the order below. Use this checklist to record results. Keep device identifiers, local paths and raw logs private.
+## Current focus · Persistent startup
+
+- [x] Confirm the RC1 tag contains S47ntpd and S95userapp. Prepare `s31-boot.py` for the existing idle-fix supervisor.
+- [x] Test setup and rollback with simulated mounts, both init scripts with a stub process launcher, and the host supervisor handshake over socket pairs. Check custom hooks, permissions, repeated setup, missing storage and offline launch.
+- [x] Add setup, verification, flash survival and recovery to the owner’s manual and Noob Guide.
+- [x] First live status showed NTP enabled and running, the supervisor running, the stock user app disabled and zero Auto policies. The original permission checks failed because RC1 lacks the `stat` command.
+- [x] Replace both checks with numeric `ls -ldn` checks in `s31-boot.py` v2. Test setup, start and rollback with `stat` unavailable.
+- [x] Run v2 status and enable on the N32R32. Both checks passed. NTP remained enabled, the user app changed from disabled stock to enabled `s31-boot`, and the Auto policy count was zero.
+- [x] Reboot without the PC launcher. The offline hook received the cc1 reply with Python ready. One supervisor and ntpd were running. UTC still showed 1970.
+- [x] Confirm profile 0 was temporarily disabled after deauthentication. One manual selection restored WPA, IPv4 and the default route with the existing DHCP client. All five gateway pings succeeded. Both service PIDs stayed unchanged.
+- [x] Verify delayed clock recovery. The configured NTP name resolved and both pings returned. UTC advanced to 2026-12-31 01:50:12 without manually restarting NTP.
+- [x] Confirm SSH access after offline startup and manual Wi-Fi recovery. The control socket was present, both PIDs were unchanged and the clock was correct.
+- [x] Implement optional boot retries in s31-boot.py v3. Simulate link recovery, guard conditions, three-attempt limit, RAM logging and rollback to the exact v2 hook.
+- [x] Verify v3 live IPv4, wifi-on and automatic recovery on reboot. The first retry was accepted at 96.00 seconds of uptime. WPA was confirmed at 139.44 seconds. The board had IPv4, a correct UTC reading, a supervisor reply and Python ready.
+- [ ] Confirm local time using plain `date`. The boot helper and `date -u` display UTC by design.
+- [ ] Check the v3 post-reboot SSH status for one supervisor PID with the PC launcher closed.
+- [ ] Verify the PC browser session after delayed Wi-Fi recovery. Check for the original supervisor PID and a separate relay while connected.
+- [x] Package s31-heartbeat.zip for Control Center. Verify the UID guard and test supervisor policy persistence, duplicate rejection and cleanup on a Linux host.
+- [x] Run the Python heartbeat manually on RC1. Five beats over 40 seconds showed UID 61031, PID 333, parent 298 and started_at=7013s throughout.
+- [x] Check the running heartbeat with the PC launcher closed. USB showed one supervisor (298) and the original Python PID (333), UID 61031. Live logs resumed on reconnect.
+- [x] Record a memory sample during the disconnect. The one-thread Python process showed 5,664 KiB RSS and the board reported 19 MiB available.
+- [ ] Measure heartbeat CPU use and compare available memory with the app stopped and running under similar conditions.
+- [x] Test Auto on the physical N32R32. The owner confirmed the Python heartbeat was running after reboot.
+- [ ] Record the post-boot heartbeat PID from USB. Open Control Center without pressing Start. Verify the same PID, an increasing count and only one heartbeat process on this boot.
+- [ ] Repeat from cold power-on after clean shutdown. Clear Auto and stop the test app afterward.
+- [ ] At the next planned compatible update, verify both partitions, the boot receipt and clock before reconnecting.
+
+## CPU and connectivity
+
+- [x] Identify the Control Center idle loop and verify the corrected supervisor sleeps after disconnect. The board showed 0% in the sampled rows.
+- [x] Confirm the Windows watcher can use ping and SSH while port 8080 is closed. Confirm NTP synchronized once.
+- [x] Record the connected 36.45% baseline and the separate dashboard measurements in section 6 of the Noob Guide.
+- [x] Trace the local S31 timer path and prepare s31-baseline.py for RC1. Linux host checks passed.
+- [x] Run RC1 on the pinned mesh AP. Channel 11 at −43 dBm, 36.38% reported non-idle, roughly 100 high-resolution timer events/s on each core. CPU0 took 15.1% longer than CPU1 for identical work.
+- [x] Reproduce the difference over USB. Across 60.47 seconds CPU0 reported 86.79 accounting ticks/s and CPU1 reported 98.03.
+- [x] Run s31-accounting.py on the pinned AP. CPU0 averaged 86.6 ticks/s at rest, 99.1 during its own job and 83.45 during CPU1’s job. CPU1 used 15.6% less elapsed time for the 8 MiB test (7.415 s vs 8.790 s). The cause remains open. See section 6 of the Noob Guide.
+- [ ] Defer the 11 → 1 → 11 comparison to a controlled test AP. This mesh permits AP pinning only.
+- [ ] Compare default scheduling with CPU1 affinity on a real CPU-heavy application before changing any defaults.
+- [ ] Resume the watcher and review a longer log for SSH failures and recovery.
+- [x] Review the updated tools and redacted guides for publication on the development branch.
 
 ## 2 · Control Center
 
@@ -12,14 +51,15 @@ The next milestone is the first live Control Center run. Keep the existing read-
 - [x] Add managed start, stop and restart, startup policies, failure retries and bounded application logs.
 - [x] Add CPU and RSS by process, network diagnostics and a kernel log view.
 - [x] Exercise host builds, HTTP access checks, app execution, failure paths, saved policies and offline UI logic.
-- [ ] Build with the RC1 compiler in Debian WSL. Record the RV32 executable size. Target under 500 KiB.
-- [ ] Run the Windows installer. Verify SSH authentication, Unix socket creation, the live browser layout and all seven tabs.
+- [x] Run Control Center on the physical RC1 board.
+- [ ] Record the RV32 executable size. Target under 500 KiB.
+- [ ] Finish reviewing the live layout and all seven tabs.
 - [ ] Upload examples/heartbeat.sh. Verify repeated log output and UID 61031. Confirm stop, restart and removal.
 - [ ] Review and import examples/memory.zip. Verify that the RC1 Python wrapper works after dropping privileges.
-- [ ] Check that a running job survives a PC disconnect. Verify Auto after a supervisor shutdown and relaunch. Confirm there are no duplicate jobs.
+- [ ] Verify Auto after a supervisor shutdown and relaunch. Confirm there are no duplicate jobs.
 - [ ] Measure idle and active CPU for 60 seconds each. Compare supervisor peak RSS, the separate SSH relay and free RAM. Targets are under 1% idle CPU and under 2 MiB for the supervisor. The old dashboard’s 0.10% is a separate measurement.
 - [ ] Test recovery after SSH loss and board reboot. Check that the original dashboard and other files still work.
-- [ ] After a live review, consider automatic supervisor startup at board boot, a dedicated application data directory and a recovery plan for network settings. Boot scripts and network credentials are untouched in this version.
+- [ ] Consider a dedicated application data directory and a recovery plan for network settings after the live review.
 
 ## 1 · Hardware discovery
 

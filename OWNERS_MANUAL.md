@@ -1,5 +1,7 @@
 # ESP32-S31-Zero owner’s manual
 
+> **Earlier edition.** See the [current owner’s manual](guides/s31/OWNERS_MANUAL.md) for Control Center, network time, Wi-Fi recovery and Python apps at boot.
+
 **Waveshare N32R32 · Linux 6.18 · RC1 · 29 December 2026**
 
 For the 32 MiB flash / 32 MiB PSRAM board running `s31-n32r32-v0.1.0-rc1` with split Python storage. The examples assume a working installation. The three 16 MB boards need a separate layout check before deployment.
@@ -53,11 +55,11 @@ Commands omit the prompt. If you see `>` inside interactive `wpa_cli`, type `qui
 
 ### Windows SSH
 
-**PowerShell** · Set these variables once per window. Replace the example address if DHCP gave the board another one. The Python path is the existing Windows tools environment. Only uploads need it.
+**PowerShell** · Set these variables once per window. Enter the board’s current IPv4 address when prompted. The Python path is the existing Windows tools environment. Only uploads need it.
 
 ```powershell
 Set-Location "$HOME\Downloads"
-$Board = '192.168.20.18'
+$Board = Read-Host "Current S31 IPv4 address"
 $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 ssh "root@$Board"
 ```
@@ -297,13 +299,13 @@ On this initialized RC1 board the saved mount entry is `mtd:storage /mnt jffs2 r
 
 ### Build in Debian WSL
 
-Save `s31mon.c` in Windows Downloads. The paths below match the RC1 build on this PC. If needed, change `OUT` to the matching Buildroot output and `DL` to your Windows Downloads directory. Use the Linux cross-compiler from that build.
+Save `s31mon.c` in Windows Downloads. Replace `YOUR_WINDOWS_USER` with your Windows profile folder name. If needed, change `OUT` to the matching Buildroot output and `DL` to your Windows Downloads directory. Use the Linux cross-compiler from that build.
 
 ```bash
 (
   set -eu
   OUT="$HOME/dev/esp32/s31/s31-daily-20261228-182859/out-buildroot-esp32s31"
-  DL="/mnt/c/Users/philj/Downloads"
+  DL="/mnt/c/Users/YOUR_WINDOWS_USER/Downloads"
   CC="$OUT/host/bin/riscv32-esp-linux-musl-gcc"
   if [ ! -x "$CC" ]; then
     echo "Check OUT and the installed cross-compiler names"
@@ -335,5 +337,5 @@ The uploader transfers bytes and creates a private file. Repeat `chmod 700` afte
 
 ---
 
-For firmware history, image layout, recovery experiments and performance measurements, see `NOOB_S31_LINUX.md`. Keep passwords, private keys and flash backups out of shared logs.
+For firmware history, image layout, recovery experiments and performance measurements, see [the field guide](guides/s31/NOOB_S31_LINUX.md). Keep passwords, private keys and flash backups out of shared logs.
 
