@@ -1569,6 +1569,12 @@ Run the PowerShell commands again. In **Applications → heartbeat.py → Logs**
 
 **First unattended Python start** · The owner confirmed that the heartbeat ran after reboot with Auto configured on the N32R32. This establishes the reboot result. Compare the USB PID with the browser log on this boot to check continuity. A full power cycle remains a separate test.
 
+### First OLED display
+
+Start with the hardware inventory below, then use the [OLED wiring and first connection steps](../../apps/s31-oled/README.md#first-connection-or-after-a-reboot). The test board had no I²C adapter until the temporary overlay was applied. The overlay defaults of 35 and 36 still show in the defaults column after remapping. Look for current SCL 5 and SDA 4 in `esp32-overlay describe i2c0`. A kernel consumer on both lines is expected once the overlay owns them.
+
+After the known display answers at 3c, run the [status monitor](../../apps/s31-oled/). The first 16 rows are yellow on our panel. The next 48 are cyan. If the full frame takes several seconds, check whether the code is starting a new shell command for every small write. Keeping one Python process and one device handle brought the striped frame test down to about 0.3 seconds per frame.
+
 ### Check the live hardware inventory
 
 After the application test, open **Hardware → Refresh → Export report**. Save the `s31-hardware-*.json` file on the PC. You can also collect the same inventory over SSH from the checkout root if the Control Center build fails. This standalone command requires no installed supervisor.

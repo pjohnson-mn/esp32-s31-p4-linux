@@ -724,6 +724,12 @@ The supervisor runs as root and switches managed scripts to a shared unprivilege
 | A short script already exited | Read its log and exit status. Exit 0 indicates normal completion. |
 | File cannot be saved | Stop the script, check free space and reopen the file if another session changed it. Copy unsaved edits somewhere safe first. |
 
+## OLED status monitor
+
+Use the [OLED instructions](../../apps/s31-oled/) to run a short CPU, RAM and uptime display from PowerShell. The tested panel uses a 128×64 layout on bus 0 at `0x3c`, SDA GPIO4 and SCL GPIO5. The I²C0 overlay is temporary. After reboot recheck the pins and restore the overlay before running the demo. Closing Control Center does not affect the OLED. The demo turns the display off after 15 frames and leaves the overlay active.
+
+On the N32R32 test board, one Python process wrote six complete frames at an average of 294.5 ms each. Keep messages at 31 bytes or fewer for now, including the control byte. Longer writes sometimes time out. A dark panel after a successful write can also mean a prior command switched it off. The monitor sets the addressing mode and turns the panel on after drawing its first frame.
+
 ## Hardware discovery
 
 Open **Hardware → Refresh → Export report** to download `s31-hardware-*.json`. This reads GPIO, I²C, SPI, UART, PWM, ADC, timer and interrupt metadata. It leaves pins and bus devices untouched.
