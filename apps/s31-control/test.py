@@ -68,7 +68,7 @@ def verify(l):
     return l
 
 def browser(l):
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import sync_playwright, expect
     with ThreadingHTTPServer(('127.0.0.1',0),Handler) as http, sync_playwright() as pw:
         http.link=l
         http.host='127.0.0.1:'+str(http.server_port)
@@ -86,7 +86,7 @@ def browser(l):
         p.on('dialog',lambda d:d.accept())
         try:
             p.goto(url+'#'+TOKEN)
-            p.wait_for_function('document.querySelector("#status").textContent==="Live"')
+            expect(p.locator('#status')).to_have_text('Live', timeout=6000)
             p.click('#inspectBtn');p.wait_for_selector('#panels article')
             p.click('#appsBtn');p.click('#new')
             p.fill('#filename','pulse.sh')
@@ -94,7 +94,7 @@ def browser(l):
             p.click('#write')
             def action(s): p.locator('#applist tr').filter(has_text='pulse.sh').get_by_role('button',name=s,exact=True).click()
             action('Start');time.sleep(.3);action('Logs')
-            p.wait_for_function('document.querySelector("#output").textContent.includes("Hello")')
+            expect(p.locator('#output')).to_contain_text('Hello', timeout=6000)
             p.click('#appsBtn');action('Stop');time.sleep(.3)
             with p.expect_file_chooser() as chooser:p.click('#install')
             chooser.value.set_files(str(ROOT/'examples/memory.zip'))
