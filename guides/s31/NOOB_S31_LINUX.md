@@ -1,6 +1,6 @@
 # NOOB S31 Linux
 
-A running field guide for the Waveshare ESP32-S31-Zero and the GrieferPig Linux port. Last updated **2026-12-31**. This records one lab setup. Results on the other boards are still open.
+A running field guide for the Waveshare ESP32-S31-Zero and the GrieferPig Linux port. Last updated **2027-01-01**. This records one lab setup. Results on the other boards are still open.
 
 **Public edition.** Names, network identifiers and machine-specific paths have been redacted. Replace `YOUR_WINDOWS_USER`, `REDACTED_BACKUP_FOLDER` and `REDACTED_HOME_SSID` locally. Addresses in `192.0.2.0/24` are examples. `S31-Channel-Test` is the disposable network defined by the example sketch. Use [the owner’s manual](OWNERS_MANUAL.md) for normal operation and [the checklist](S31-TODO.md) to track hardware validation.
 
@@ -1429,7 +1429,7 @@ $py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
 & $py .\s31-boot.py $Board status
 ```
 
-Use `s31-boot v3` for the current helper. The original v2 boot installation is compatible. If you see `stat: not found`, replace any earlier helper with v3 and repeat `status`. The first helper relied on a command missing on this RC1 board. Those warnings alone do not indicate a mount failure. Versions 2 and 3 use `ls -ldn` to check numeric ownership and permissions in both setup and the boot program. If either check still fails, keep the output and investigate before enabling startup.
+Use `s31-boot v4` from the current checkout. It recognizes v2 and v3 startup programs and preserves the optional [rack monitor](../../apps/s31-rack/) when changing Control Center or Wi-Fi recovery. A rack-only install reports `program=rack-only`. If you see `stat: not found`, replace any earlier helper with v4 and repeat `status`. The first helper relied on a command missing on this RC1 board. Those warnings alone do not indicate a mount failure. Versions 2 through 4 use `ls -ldn` to check numeric ownership and permissions in both setup and the boot program. If either check still fails, keep the output and investigate before enabling startup.
 
 Look for both checks marked `OK`, then `program=stock` with `enabled=0` or the previously installed `program=s31-boot`. If a custom program is present, keep it and review how to combine the two before continuing. A missing boot record is normal before the first reboot.
 
@@ -1460,7 +1460,7 @@ reboot
 
 Use the normal `control.py` command to open the browser afterward. An SSH login alone does not start the supervisor. A script that requires accurate timestamps must wait for a valid clock because NTP synchronization can finish after apps start.
 
-**Undo** · From `scripts/helpers` run `& $py .\s31-boot.py $Board disable-cc`. This disables future automatic launches, restores the stock startup program and leaves NTP, app policies and live jobs alone. From the Control Center folder, `& $py .\control.py $Board --shutdown` stops current jobs and the supervisor for this session. A future PC connection can launch it again. To turn off NTP separately, run `esp32-config nonint do_ntp disable` on the S31.
+**Undo** · From `scripts/helpers` run `& $py .\s31-boot.py $Board disable-cc`. This disables future Control Center launches and its Wi-Fi retry. It preserves rack monitoring if installed, otherwise it restores stock startup. NTP, app policies and live jobs are unchanged. From the Control Center folder, `& $py .\control.py $Board --shutdown` stops current jobs and the supervisor for this session. A future PC connection can launch it again. To turn off NTP separately, run `esp32-config nonint do_ntp disable` on the S31.
 
 **How the startup sequence works**
 
@@ -1484,13 +1484,13 @@ Use the normal `control.py` command to open the browser afterward. An SSH login 
 
 On the first RC1 reboot, the board started offline. After one manual Wi-Fi retry, the PC reached the board over SSH. The same supervisor and NTP process IDs were present, the control socket existed and UTC had recovered. The saved `IP label 0.0.0.0` describes the initial launch. Version 3 shows the current address separately under `Live wlan0 IPv4`. Status checks the socket file. Open the normal PC launcher to test the full browser session.
 
-**Opt in on a connected board.** Replace any earlier helper with `s31-boot.py` v3. Leave the existing boot setup enabled. From the same PowerShell window in `scripts/helpers`, run the following.
+**Opt in on a connected board.** Use the current `s31-boot.py` v4. Leave the existing boot setup enabled. From the same PowerShell window in `scripts/helpers`, run the following.
 
 ```powershell
 & $py .\s31-boot.py $Board status
 ```
 
-Check for v3, both checks marked OK and `User app enabled=1 program=s31-boot`. With one connected profile numbered 0, enable retries for the next boot.
+Check for v4, both checks marked OK and `User app enabled=1 program=s31-boot`. With one connected profile numbered 0, enable retries for the next boot.
 
 ```powershell
 & $py .\s31-boot.py $Board wifi-on
@@ -1511,7 +1511,7 @@ The helper checks about 20, 60 and 140 seconds after the startup hook begins. It
 
 **Manual testing.** A deliberate disconnect can look like a temporary hold. Run `touch /run/s31-wifi.pause` over USB before manually disconnecting during the startup window. This blocks pending retries until reboot. The helper skips explicitly disabled profiles and multiple networks. It does not monitor later outages.
 
-**Rollback.** Run `& $py .\s31-boot.py $Board wifi-off` in `scripts/helpers` to restore the standard v2 hook while keeping Control Center and NTP enabled. Keep the v3 helper while retries are enabled because v2 does not recognize the optional hook. The separate `disable-cc` action removes the entire managed hook, including retries. A compatible update must retain both the settings and storage partitions.
+**Rollback.** Run `& $py .\s31-boot.py $Board wifi-off` in `scripts/helpers` to remove retries while keeping Control Center, NTP and any rack monitor enabled. Use the v4 helper with rack startup. The separate `disable-cc` action removes Control Center startup and retries, retaining any rack hook. A compatible update must retain both the settings and storage partitions.
 
 **Validation boundary.** Host simulations covered the single-profile retry, a healthy link, a connection restored during inspection, a persistent hold, a rejected request, an explicit pause, administrative down, other profile flags, multiple profiles, repeated activation and exact v2 rollback. The first live v3 retry passed on the N32R32. The underlying cause of the initial hold remains open.
 
@@ -1568,6 +1568,25 @@ Run the PowerShell commands again. In **Applications → heartbeat.py → Logs**
 **Disconnect and memory sample** · USB showed one supervisor (298) and the same Python 3.14 process (333) running as UID 61031. The user saw continuing log output after reconnecting. With the launcher closed, the one-thread Python process reported 5,664 KiB resident (5.53 MiB), 6,804 KiB virtual and 6,948 KiB peak virtual size. The board reported 19 MiB available, 8 MiB free and no swap. RSS includes shared pages. A single reading cannot establish the memory cost of another app.
 
 **First unattended Python start** · The owner confirmed that the heartbeat ran after reboot with Auto configured on the N32R32. This establishes the reboot result. Compare the USB PID with the browser log on this boot to check continuity. A full power cycle remains a separate test.
+
+### Monitor a Linux node with a XIAO ESP32-S3
+
+The rack controller listens for two signs of life. The GPIO heartbeat tells you a Linux process is still running even when Wi-Fi drops. The UDP message adds CPU, memory and uptime. Both start automatically once installed. The serial console works without LEDs or a display.
+
+**First board only.** Follow the [rack wiring checks](../../apps/s31-rack/README.md#before-installation) before enabling GPIO6 at every boot. The XIAO receives slot 1 on D0, not on its GPIO6. Give the XIAO the S31 address as slot 1's allowed sender. Use the XIAO's own address for the destination below. Let temporary test commands finish first.
+
+From the checkout root in PowerShell with the SSH key already verified, run the following.
+
+```powershell
+$py = "$env:LOCALAPPDATA\s31-tools\Scripts\python.exe"
+$Board = Read-Host 'S31 IPv4'
+$S3 = Read-Host 'XIAO IPv4'
+& $py .\apps\s31-rack\deploy.py $Board install --s3 $S3 --slot 1
+```
+
+Check `node 1` on the XIAO. Both ages should refresh and the node should become HEALTHY under normal load. Close PowerShell and check again. Then follow the [reboot test and removal steps](../../apps/s31-rack/README.md#verify-and-operate). The original bench test reached HEALTHY. The persistent version still needs a real reboot check.
+
+**Unexpected heartbeats on unused inputs.** In the first bench run two unconnected inputs tracked the connected node. With INPUT_PULLDOWN on the monitor, all three unused slots showed zero accepted and zero rejected edges at 799 seconds of uptime. No LED is required to see those counters.
 
 ### First OLED display
 

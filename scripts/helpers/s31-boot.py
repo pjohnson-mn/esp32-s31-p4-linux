@@ -159,6 +159,29 @@ wifi_retry </dev/null >/dev/null 2>&1 &
 # Keep the v2 hook byte-identical for existing installations and rollback.
 BOOT_WIFI = BOOT.replace("note 'Checking storage'", RETRY + "\nnote 'Checking storage'", 1)
 
+# Exact v2/v3 hooks remain supported. The optional rack starts asynchronously
+# before Control Center's IPv4 wait and is independent of its binary checks.
+RACK_START = r"""
+(
+    app=/mnt/apps/s31-rack
+    storage || exit 1
+    for path in /mnt /mnt/apps "$app" "$app/s31-rack" "$app/s31-rack.bin" "$app/s31-rack.conf"; do
+        trusted "$path" || exit 1
+    done
+    "$app/s31-rack" start
+) </dev/null >/run/s31-rack.boot 2>&1 &
+"""
+RACK_ONLY = BOOT.split("note 'Checking storage'")[0].replace(
+    "receipt=/run/s31-boot.status", "receipt=/run/s31-rack.boot") + CHECK + RACK_START
+HOOKS = {
+    "stock/off/off": STOCK,
+    "s31-boot/off/off": BOOT,
+    "s31-boot/on/off": BOOT_WIFI,
+    "stock/off/on": RACK_ONLY,
+    "s31-boot/off/on": BOOT.replace(CHECK, CHECK + RACK_START, 1),
+    "s31-boot/on/on": BOOT_WIFI.replace(CHECK, CHECK + RACK_START, 1),
+}
+
 REMOTE = r"""
 set -eu
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
@@ -185,7 +208,8 @@ layout() {
     [ -x /etc/init.d/S95userapp ] && [ -x /etc/init.d/S47ntpd ]
 }
 status() {
-    echo 's31-boot v3'
+    echo 's31-boot v4'
+    echo "Rack startup hook: $rack"
     echo "Wi-Fi boot retry: $wifi"
     ip addr show dev wlan0 2>/dev/null | awk '
         $1=="inet" {split($2,addr,"/"); print "Live wlan0 IPv4: " addr[1]; found=1; exit}
@@ -195,7 +219,9 @@ status() {
     if binary_ok; then echo 'Storage and supervisor file: OK'; else echo 'Check /mnt and /mnt/apps/s31cc'; fi
     echo "NTP enabled=$n pid=$(pidof ntpd || echo none)"
     date -u
-    echo "User app enabled=$u program=$kind"
+    program=$kind
+    if [ "$kind/$rack" = stock/on ]; then program=rack-only; fi
+    echo "User app enabled=$u program=$program"
     echo "s31cc process IDs: $(pidof s31cc || echo none)"
     if [ -S /tmp/s31-control.sock ]; then echo 'Control socket present'; else echo 'Control socket absent'; fi
     printf 'Boot attempt this session: '
@@ -229,12 +255,34 @@ publish() {
 read_state() {
     n=$(setting "$ntp")
     u=$(setting "$flag")
-    wifi=off
     case "$(digest "$hook")" in
-        @STOCK_HASH@) kind=stock ;;
-        @BOOT_HASH@) kind=s31-boot ;;
-        @WBOOT_HASH@) kind=s31-boot; wifi=on ;;
-        *) kind=custom; wifi=unknown ;;
+@DETECT@
+        *) kind=custom; wifi=unknown; rack=unknown ;;
+    esac
+}
+write_hook() {
+    case "$1/$2/$3" in
+@VARIANTS@
+        *) fail 'Invalid boot combination' ;;
+    esac
+}
+check_managed() {
+    [ "$kind" != custom ] || fail 'Existing startup-program differs. Left untouched.'
+    case "$(digest "$flag")" in
+        @DEFAULT_HASH@|@OFF_HASH@|@ON_HASH@) ;;
+        *) fail 'Custom userapp configuration. Left untouched.' ;;
+    esac
+}
+lock_setup() {
+    mkdir /run/s31-boot.lock || fail 'Another setup may be active. Check status first.'
+    tmp=
+    trap cleanup EXIT
+    trap 'exit 1' HUP INT TERM
+}
+set_userapp() {
+    case "$1" in
+        1) echo ENABLED=1 | publish "$flag" @ON_HASH@ ;;
+        0) echo ENABLED=0 | publish "$flag" @OFF_HASH@ ;;
     esac
 }
 cleanup() {
@@ -245,25 +293,17 @@ main() {
     [ "$(id -u)" = 0 ] || fail 'Root login required'
     if [ "$1" = status ]; then read_state; status; return; fi
     layout || fail 'Expected writable RC1 /persist, links, root-owned files and init scripts'
-    mkdir /run/s31-boot.lock || fail 'Another setup may be active. Check status first.'
-    tmp=
-    trap cleanup EXIT
-    trap 'exit 1' HUP INT TERM
+    lock_setup
     read_state
-    [ "$kind" != custom ] || fail 'Existing startup-program differs. Left untouched.'
-    case "$(digest "$flag")" in
-        @DEFAULT_HASH@|@OFF_HASH@|@ON_HASH@) ;;
-        *) fail 'Custom userapp configuration. Left untouched.' ;;
-    esac
+    check_managed
     case "$1" in
     enable)
         binary_ok || fail 'Check storage and root-owned executable /mnt/apps/s31cc'
         [ "$n" != unknown ] || fail 'Check /etc/default/ntpd'
         grep -Eq '^[[:space:]]*server[[:space:]]+[^[:space:]#]' /etc/ntp.conf || fail 'No NTP server configured'
-        if [ "$kind" = stock ] && [ "$u" != 0 ]; then fail 'The user app slot is already enabled'; fi
+        if [ "$kind/$rack" = stock/off ] && [ "$u" != 0 ]; then fail 'The user app slot is already enabled'; fi
         if [ "$kind" = stock ]; then
-            publish "$hook" @BOOT_HASH@ <<'S31_HOOK'
-@BOOT@S31_HOOK
+            write_hook s31-boot off "$rack"
         fi
         [ -x "$hook" ] || fail 'Check startup-program execute permissions'
         if [ "$u" = 0 ]; then
@@ -289,8 +329,7 @@ S31_FLAG
                 fail 'Expected one connected Wi-Fi profile with ID 0. No change.'
             [ -r /sys/class/net/wlan0/flags ] && [ -r /sys/class/net/wlan0/carrier ] ||
                 fail 'Missing link status files. No change.'
-            publish "$hook" @WBOOT_HASH@ <<'S31_WIFI'
-@WBOOT@S31_WIFI
+            write_hook s31-boot on "$rack"
         fi
         read_state
         [ "$wifi" = on ] || fail 'Check boot hook'
@@ -300,8 +339,7 @@ S31_FLAG
         [ "$kind" = s31-boot ] || fail 'Expected managed boot hook'
         if [ "$wifi" = on ]; then
             : > /run/s31-wifi.pause
-            publish "$hook" @BOOT_HASH@ <<'S31_PLAIN'
-@BOOT@S31_PLAIN
+            write_hook s31-boot off "$rack"
         fi
         read_state
         [ "$wifi" = off ] || fail 'Check boot hook'
@@ -310,16 +348,11 @@ S31_FLAG
     disable-cc)
         if [ "$wifi" = on ]; then : > /run/s31-wifi.pause; fi
         if [ "$kind" = s31-boot ]; then
-            if [ "$u" = 1 ]; then
-                publish "$flag" @OFF_HASH@ <<'S31_FLAG'
-ENABLED=0
-S31_FLAG
-            fi
-            publish "$hook" @STOCK_HASH@ <<'S31_STOCK'
-@STOCK@S31_STOCK
-        elif [ "$u" != 0 ]; then fail 'Unmanaged user app. Left untouched.'; fi
+            if [ "$u/$rack" = 1/off ]; then set_userapp 0; fi
+            write_hook stock off "$rack"
+        elif [ "$u/$rack" = 1/off ]; then fail 'Unmanaged user app. Left untouched.'; fi
         read_state
-        [ "$u/$kind" = 0/stock ] || fail 'Check userapp settings'
+        [ "$kind" = stock ] || fail 'Check userapp settings'
         echo 'Control Center boot disabled. NTP and running apps unchanged.'
         ;;
     *) fail 'Unknown action' ;;
@@ -329,15 +362,30 @@ S31_FLAG
 main @ACTION@
 """
 
+def render(script):
+    detection, variants = [], []
+    for state, body in HOOKS.items():
+        kind, wifi, rack = state.split("/")
+        digest = hashlib.sha256(body.encode("ascii")).hexdigest()
+        detection.append(f"        {digest}) kind={kind}; wifi={wifi}; rack={rack} ;;")
+        variants.append(f"""        {state}) publish "$hook" {digest} <<'S31_PROGRAM'
+{body}S31_PROGRAM
+        ;;""")
+    script = script.replace("@DETECT@", "\n".join(detection)).replace("@VARIANTS@", "\n".join(variants))
+    for key, value in (("DEFAULT", DEFAULT), ("OFF", "ENABLED=0\n"), ("ON", "ENABLED=1\n")):
+        script = script.replace("@"+key+"_HASH@", hashlib.sha256(value.encode()).hexdigest())
+    return script.encode("ascii")
+
+
+def management():
+    """Shared ownership checks and boot variants for the rack installer."""
+    return CHECK + WIFI + REMOTE.split("main() {", 1)[0]
+
+
 def payload(action):
     if action not in ("status", "enable", "disable-cc", "wifi-on", "wifi-off"):
         raise ValueError("Invalid action")
-    script = CHECK + WIFI + REMOTE.replace("@ACTION@", action)
-    for key, value in (("WBOOT", BOOT_WIFI), ("BOOT", BOOT), ("STOCK", STOCK), ("DEFAULT", DEFAULT),
-                       ("OFF", "ENABLED=0\n"), ("ON", "ENABLED=1\n")):
-        script = script.replace("@"+key+"_HASH@", hashlib.sha256(value.encode()).hexdigest())
-        script = script.replace("@"+key+"@", value)
-    return script.encode("ascii")
+    return render(CHECK + WIFI + REMOTE.replace("@ACTION@", action))
 
 
 def main():

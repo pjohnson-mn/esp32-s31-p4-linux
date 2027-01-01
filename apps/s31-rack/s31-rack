@@ -1,0 +1,108 @@
+#!/bin/sh
+# s31-rack v1. Invoked only from an owner-controlled folder.
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+umask 077
+home=/mnt/apps/s31-rack
+state=/run/s31-rack
+fail() { echo "s31-rack: $*" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || fail 'Run as root'
+if [ ! -d "$state" ]; then
+    if [ "${1:-status}" = status ]; then echo 'Not started this boot'; exit 0; fi
+    mkdir -m 700 "$state"
+fi
+[ ! -L "$state" ] || fail 'Unexpected state symlink'
+LC_ALL=C ls -ldn "$state" | awk -v owner="$(id -u)" '
+    $1=="drwx------" && $3==owner {ok=1}
+    END {exit !ok}' || fail 'Expected private state directory owned by root'
+cd "$state"
+active() {
+    [ -r "$1" ] && read -r pid launches failures code < "$1" || return 1
+    case "$pid" in ''|0|*[!0-9]*) return 1 ;; esac
+    [ -r "/proc/$pid/comm" ] && read -r name < "/proc/$pid/comm" &&
+        [ "$name" = "$2" ]
+}
+describe() {
+    pid=0 launches=0 failures=0 code=0
+    if active "$1" "$2"; then live=running; else live=down; fi
+    echo "$2 $live pid=$pid starts=$launches exits=$failures last_code=$code"
+}
+status() {
+    printf 'Configured receiver and slot: '
+    cat "$home/s31-rack.conf"
+    describe manager s31-rack
+    describe wire s31-heartbeat
+    describe udp s31-telemetry
+}
+start() {
+    if active manager s31-rack; then
+        [ ! -e stop ] || fail 'Stop in progress'
+        return
+    fi
+    read -r ip slot extra < "$home/s31-rack.conf" || fail 'Unreadable config'
+    case "$slot:$extra" in [1-4]:) ;; *) fail 'Check configured slot' ;; esac
+    rm -f stop
+    "$home/s31-rack.bin" watch "$ip" "$slot" </dev/null >/dev/null 2>&1 &
+    n=0
+    until active manager s31-rack && active udp s31-telemetry && active wire s31-heartbeat; do
+        n=$((n+1))
+        if [ "$n" -ge 6 ]; then
+            status
+            fail 'Check worker codes and GPIO6. A running watcher will keep retrying.'
+        fi
+        sleep 1
+    done
+}
+stop() {
+    : > stop
+    n=0
+    while active manager s31-rack || active udp s31-telemetry || active wire s31-heartbeat; do
+        n=$((n+1))
+        [ "$n" -le 10 ] || fail 'Still stopping. Check status.'
+        sleep 1
+    done
+}
+sample() {
+    for item in 'manager s31-rack' 'wire s31-heartbeat' 'udp s31-telemetry'; do
+        set -- $item
+        active "$1" "$2" || fail "$2 is not running"
+        awk -v service="$2" 'NR==1 {print service,$1,$22,$14+$15}' "/proc/$pid/stat"
+    done
+    awk 'NR==1 {print "elapsed",$1}' /proc/uptime
+}
+measure() {
+    first=$(sample) || exit 1
+    echo 'Sampling all three processes for 60 seconds...'
+    sleep 60
+    last=$(sample) || exit 1
+    # Linux RV32 exports 100 USER_HZ clock ticks per second. Divide by two cores.
+    printf '%s\n%s\n' "$first" "$last" | awk '
+        NR<=4 {p[$1]=$2; start[$1]=$3; ticks[$1]=$4; next}
+        $1=="elapsed" {span=$2-p[$1]; next}
+        {if (p[$1]!=$2 || start[$1]!=$3) bad=1
+         used[$1]=$4-ticks[$1]; sum+=used[$1]}
+        END {if (bad || NR!=8 || span<=0) {print "Sample changed. Repeat.";exit 1}
+             for (i in used) printf "%s CPU %.3f%%\n",i,used[i]/(2*span)
+             printf "Combined CPU %.3f%% over %.2fs\n",sum/(2*span),span}'
+    rss=0
+    for item in 'manager s31-rack' 'wire s31-heartbeat' 'udp s31-telemetry'; do
+        set -- $item
+        active "$1" "$2" || fail "$2 stopped"
+        kb=$(awk '/^VmRSS:/ {print $2}' "/proc/$pid/status")
+        case "$kb" in ''|*[!0-9]*) fail "No RSS value for $2" ;; esac
+        echo "$2 $kb KiB RSS"
+        rss=$((rss+kb))
+    done
+    echo "Sum of RSS $rss KiB (counts shared pages more than once)"
+}
+case "${1:-status}" in
+    status) status ;;
+    measure) measure ;;
+    start|stop|restart)
+        mkdir action.lock || fail 'Another action is running'
+        trap 'rmdir action.lock' EXIT
+        trap 'exit 1' HUP INT TERM
+        case "$1" in start) start ;; stop) stop ;; restart) stop; start ;; esac
+        status ;;
+    *) fail 'Use status, start, stop, restart or measure' ;;
+esac
