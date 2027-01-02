@@ -21,7 +21,27 @@ conf=$app/s31-rack.conf
 installed() {
     trusted "$app" && trusted "$ctl" && trusted "$bin" && trusted "$conf" &&
         [ -x "$ctl" ] && [ -x "$bin" ] && [ -f "$conf" ] &&
-        [ "$(digest "$ctl")" = @CTL_HASH@ ] && [ "$(digest "$bin")" = @BIN_HASH@ ]
+        [ "$(digest "$ctl")" = @CTL_HASH@ ] || return 1
+    case "$(digest "$bin")" in
+        @BIN_HASH@) command_mode=off ;;
+        @COMMAND_HASH@) command_mode=on ;;
+        *) return 1 ;;
+    esac
+}
+command_status() {
+    echo "Wi-Fi commands=$command_mode"
+    [ "$command_mode" = on ] || return 0
+    if [ -f /run/s31-rack/command ]; then
+        read -r bridge starts exits code < /run/s31-rack/command
+        echo "Command bridge pid=$bridge starts=$starts exits=$exits last_code=$code"
+    fi
+    for comm in /proc/[0-9]*/comm; do
+        if read -r name 2>/dev/null < "$comm" && [ "$name" = s31-command ]; then
+            echo "s31-command listener ${comm%/comm} TCP 31332"
+            return 0
+        fi
+    done
+    echo 'Listener unavailable. Check board address, port and policy.'
 }
 no_bench() {
     for f in /proc/[0-9]*/comm; do
@@ -71,6 +91,7 @@ main() {
             trusted /mnt/apps || fail 'Check /mnt/apps'
             if [ -e "$app" ] || [ -L "$app" ]; then
                 installed || fail 'Existing rack folder differs or is incomplete. Inspect before replacing.'
+                [ "$command_mode" = off ] || fail 'Run command.py BOARD disable before changing rack config'
                 target=$app
                 "$ctl" stop </dev/null
             else
@@ -100,6 +121,7 @@ main() {
             ;;
         uninstall)
             trusted /mnt/apps && installed || fail 'Missing or modified install. No files removed.'
+            [ "$command_mode" = off ] || fail 'Run command.py BOARD disable before uninstalling'
             if [ "$rack" = on ]; then
                 if [ "$kind/$u" = stock/1 ]; then set_userapp 0; fi
                 write_hook "$kind" "$wifi" off
@@ -118,6 +140,10 @@ main() {
             trusted /mnt/apps && installed || fail 'Check rack installation and version'
             case "$1" in start|restart) no_bench ;; esac
             "$ctl" "$1" </dev/null
+            command_status
+            if [ "$1/$command_mode" = measure/on ]; then
+                echo 'The three-process sample excludes the command listener and bridge.'
+            fi
             ;;
     esac
 }
@@ -157,7 +183,12 @@ def payload(action, receiver=None, slot=None):
         body = body.replace('@ELF@','\n'.join(chunks)).replace('@CONTROL@',ctl)
     else:
         body = body[:body.index('put_program()')] + body[body.index('main() {'):]
-    pairs = {'BIN_HASH':digest, 'CTL_HASH':hashlib.sha256(ctl.encode()).hexdigest(),
+    manifest = HERE/'COMMAND.sha256'
+    command_digest = manifest.read_text().split()[0] if manifest.exists() else 'absent'
+    if command_digest != 'absent' and (len(command_digest)!=64 or
+                                       any(c not in '0123456789abcdef' for c in command_digest)):
+        raise ValueError('Invalid command checksum')
+    pairs = {'COMMAND_HASH':command_digest, 'BIN_HASH':digest, 'CTL_HASH':hashlib.sha256(ctl.encode()).hexdigest(),
              'CONF_HASH':hashlib.sha256(config.encode()).hexdigest(),
              'CONFIG':config, 'ACTION':action}
     for name, val in pairs.items():

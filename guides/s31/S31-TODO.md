@@ -1,6 +1,6 @@
 # S31 project checklist
 
-Waveshare ESP32-S31-Zero N32R32 · Linux 6.18 RC1 · 1 January 2027
+Waveshare ESP32-S31-Zero N32R32 · Linux 6.18 RC1 · 2 January 2027
 
 ## [Rack monitor](../../apps/s31-rack/)
 
@@ -10,8 +10,17 @@ Waveshare ESP32-S31-Zero N32R32 · Linux 6.18 RC1 · 1 January 2027
 - [x] Install on the first N32R32 and verify HEALTHY. Record [0.421% combined CPU over 61.74 seconds and 60 KiB summed RSS](../../apps/s31-rack/README.md#first-hardware-results).
 - [x] Confirm automatic recovery after a Linux reboot with the XIAO powered.
 - [ ] Capture heartbeat and Wi-Fi startup order on hardware. Verify recovery after an AP interruption with the PC disconnected.
-- [ ] Verify buffered inputs before independent power cycling. Resolve the solid LED strip and verify pixel order. Display selection remains open.
+- [ ] Verify buffered inputs before independent power cycling. Resolve the solid LED strip and verify pixel order. Start with the XIAO OLED and leave room for a TFT.
 - [ ] Confirm each remaining board's storage layout and pin assignment before commissioning it. Run a 24-hour soak.
+
+## [Wi-Fi rack commands](../../apps/s31-rack/README.md#optional-wi-fi-commands)
+
+- [x] Specify [SC01 framing, discovery, confirmation and a public test vector](../../apps/s31-rack/SC01.md).
+- [x] Build the optional RV32 service with a separate listener and a local Control Center broker.
+- [x] Test the Python client over TCP in emulation and exercise script discovery and actions with the host supervisor. Simulate setup, restart and removal.
+- [ ] Verify read-only setup on physical slot 1. Check the real Control Center socket, heartbeat and UDP recovery, delayed Wi-Fi, reboot, and overhead of all five processes.
+- [ ] Confirm one allowlisted test script on the board. Verify that other scripts stay read-only. Revert and check the listener closes.
+- [ ] Add the XIAO OLED rack overview and two-button menu after the PC test passes. Keep monitoring active during requests.
 
 ## [OLED and I²C](../../apps/s31-oled/)
 

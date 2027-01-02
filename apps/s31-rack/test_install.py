@@ -15,6 +15,9 @@ import tempfile
 import time
 
 import deploy
+import command
+import command_setup
+import secrets
 from test import QEMU, record, until
 
 boot = deploy.BOOT
@@ -46,8 +49,12 @@ def simulate(root, sock):
                    str(root)+r'/\1',s)
         return s.replace('in '+str(root)+'/etc/default/userapp.', 'in /etc/default/userapp.')
 
-    def run(action, good=True, helper=False, corrupt=False):
-        if helper:
+    key = secrets.token_bytes(32)
+    def run(action, good=True, helper=False, corrupt=False, allowed=()):
+        provisioning = action in ('setup', 'disable')
+        if provisioning:
+            b = command_setup.payload(action,'192.0.2.6',key,None,allowed)
+        elif helper:
             b = boot['payload'](action)
         else:
             b = deploy.payload(action,'192.0.2.6',1)
@@ -61,10 +68,13 @@ def simulate(root, sock):
         assert str(root)+'/mnt/apps/s31-rack' in s or helper
         if not helper:
             s = s.replace(checksum(control),checksum(adapt(control)))
+        if provisioning:
+            s = s.replace("192.0.2.6\n","127.0.0.1\n")
         if corrupt:
-            assert action=='install' and r'\0177\0105' in s
+            assert action in ('install','setup') and r'\0177\0105' in s
             s=s.replace(r'\0177\0105',r'\0000\0105',1)
-        proc = subprocess.run(['sh','-s'],cwd=root,input=s,capture_output=True,text=True,timeout=85)
+        proc = subprocess.run(['sh','-s'],cwd=root,input=s,env=dict(os.environ,SSH_CONNECTION='127.0.0.1 50000 127.0.0.1 22'),
+                              capture_output=True,text=True,timeout=85)
         assert (proc.returncode==0)==good,(action,proc.stdout,proc.stderr)
         return proc.stdout+proc.stderr
 
@@ -94,9 +104,10 @@ def simulate(root, sock):
     file('mnt/apps/s31cc','#!/bin/sh\nread -r line\nprintf "1 3\\ncc1"\n',0o700)
     # Keep the release executable intact. Exercise its exact upload and missing GPIO failure.
     control = (original/'s31-rack').read_text()
-    runner = f'"{shutil.which(QEMU)}" -cpu rv32,d=false '
+    runner = f'"{shutil.which(QEMU)}" -L "{root}" -cpu rv32,d=false '
     control = control.replace('"$home/s31-rack.bin" watch',runner+'"$home/s31-rack.bin" watch')
     deploy.HERE = root/'src'
+    command_setup.HERE = deploy.HERE
     for name in ['s31-rack.bin','SHA256SUMS','build.sh']:
         deploy.HERE.mkdir(exist_ok=True)
         shutil.copy(original/name,deploy.HERE/name)
@@ -170,6 +181,42 @@ def simulate(root, sock):
         assert 's31-heartbeat running' in run('status')
         if os.environ.get('S31_LONG_TEST'):
             assert 'Combined CPU' in run('measure')
+        if os.environ.get('S31_COMMAND_TEST'):
+            for name in ('build-command.sh','auth.zig','command.h'):
+                shutil.copy(original/name,deploy.HERE/name)
+            subprocess.run(['sh','build-command.sh'],cwd=deploy.HERE,check=True)
+            before=hook.read_bytes()
+            assert 'Upload mismatch' in run('setup',False,corrupt=True)
+            assert not (app/'command.conf').exists()
+            assert 's31-heartbeat running' in run('status')
+            def ready():
+                try:
+                    return command.request('127.0.0.1',key,'ping')['reply']=='pong'
+                except OSError:
+                    return False
+            run('setup')
+            until(ready)
+            assert 'Wi-Fi commands=on' in run('status')
+            assert 'disable before' in run('uninstall',False)
+            assert 'disable before' in run('install',False)
+            assert (app/'command.conf').stat().st_mode & 0o777 == 0o600
+            assert command.request('127.0.0.1',key,'stop demo.sh confirm')['error']=='not_allowed'
+            original_key=key
+            key=secrets.token_bytes(32)
+            assert 'Different key' in run('setup',False)
+            key=original_key
+            assert ready()
+            run('setup',allowed=['demo.sh'])
+            until(ready)
+            assert (app/'command.conf').read_text().endswith('demo.sh\n')
+            assert 's31-heartbeat running' in run('restart')
+            until(ready)
+            run('disable')
+            assert 'Wi-Fi commands=off' in run('status')
+            assert not (app/'command.conf').exists() and not ready()
+            assert (app/'s31-rack.bin').read_bytes()==(deploy.HERE/'s31-rack.bin').read_bytes()
+            assert before==hook.read_bytes()
+            print('PASS opt-in, policy, persisted restart, disable, boot hook unchanged')
         run('uninstall')
         assert not app.exists() and old==hook.read_bytes() and ntp.read_text()=='ENABLED=1\n'
         print('PASS heartbeat recovery, restart, uninstall, exact v3 Wi-Fi hook restoration')
@@ -177,7 +224,7 @@ def simulate(root, sock):
         if state.is_dir():
             (state/'stop').touch()
             until(lambda:not (state/'manager').exists())
-        deploy.HERE = original
+        deploy.HERE = command_setup.HERE = original
 
 
 if __name__=='__main__':

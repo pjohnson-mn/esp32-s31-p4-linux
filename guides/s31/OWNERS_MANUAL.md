@@ -1,10 +1,10 @@
 # ESP32-S31-Zero owner’s manual
 
-**Waveshare N32R32 · Linux 6.18 · RC1 · 1 January 2027**
+**Waveshare N32R32 · Linux 6.18 · RC1 · 2 January 2027**
 
 For the 32 MiB flash / 32 MiB PSRAM board running `s31-n32r32-v0.1.0-rc1` with split Python storage. The examples assume a working installation. The three 16 MB boards need a separate layout check before deployment.
 
-[Connect](#connect) · [Wi-Fi](#wi-fi) · [Network time](#network-time) · [Status tools](#status-tools) · [Upload and run](#upload-and-run) · [Storage](#storage) · [Recovery](#recovery) · [Native C](#native-c) · [TinyStories](#tinystories-and-story-lab) · [Web dashboard](#web-dashboard) · [Control Center](#control-center) · [Boot setup](#start-ntp-and-control-center-at-boot) · [Python boot test](#test-a-python-app-at-boot) · [Rack monitor](#rack-monitor) · [Hardware discovery](#hardware-discovery)
+[Connect](#connect) · [Wi-Fi](#wi-fi) · [Network time](#network-time) · [Status tools](#status-tools) · [Upload and run](#upload-and-run) · [Storage](#storage) · [Recovery](#recovery) · [Native C](#native-c) · [TinyStories](#tinystories-and-story-lab) · [Web dashboard](#web-dashboard) · [Control Center](#control-center) · [Boot setup](#start-ntp-and-control-center-at-boot) · [Python boot test](#test-a-python-app-at-boot) · [Rack monitor](#rack-monitor) · [Wi-Fi commands](#wi-fi-rack-commands) · [Hardware discovery](#hardware-discovery)
 
 **Public edition.** Use your board’s current address and replace `YOUR_WINDOWS_USER` with your own Windows profile folder. The `192.0.2.x` addresses are examples. Use [apps/s31-control](../../apps/s31-control/) for Control Center and [apps/s31-dashboard](../../apps/s31-dashboard/) for the read-only dashboard. Run each build from its own folder. See [the field guide](NOOB_S31_LINUX.md) and [hardware checklist](S31-TODO.md).
 
@@ -738,6 +738,24 @@ From the repository root, use the following with `$py` and `$Board` set. The fir
 For a session-only stop, use `stop`. Use `start` or `restart` to resume. Use `uninstall` to remove monitoring and its startup entry. On the S31, check `cat /run/s31-rack.boot` after boot and `/mnt/apps/s31-rack/s31-rack status` for live process IDs. A fresh physical heartbeat with stale UDP points to the network or sender. Fresh UDP with stale heartbeat points to the wire or heartbeat worker. Verify actual receipt with `node 1` on the XIAO.
 
 The rack config and executables are under `/mnt/apps/s31-rack`. The startup program and userapp setting are under `/persist`. Preserve both partitions across reflashes. Check both workers, the previous Control Center and NTP after the first real reboot. The first N32R32 passed the reboot test. In a [61.74-second sample](../../apps/s31-rack/README.md#first-hardware-results), the watcher and both workers used 0.421% of dual-core CPU capacity and 60 KiB summed RSS. Shared pages can appear in more than one process.
+
+## Wi-Fi rack commands
+
+Install the [optional command build](../../apps/s31-rack/README.md#optional-wi-fi-commands) once over SSH on an already monitored S31. The existing rack startup hook loads it on reboot. Setup and removal briefly restart the rack workers. The GPIO wire stays one-way and UDP 31331 keeps sending metrics. The command service accepts authenticated TCP 31332 requests from the configured XIAO and one management PC. Messages are visible to network observers. Keep it on a trusted LAN.
+
+```bash
+CMD=apps/s31-rack/command.py
+python3 "$CMD" "$BOARD" setup
+python3 "$CMD" "$BOARD" caps
+python3 "$CMD" "$BOARD" status
+python3 "$CMD" "$BOARD" apps
+```
+
+`caps` reports which commands are available. The local Control Center supervisor supplies the script list and receives script actions. The web page can stay closed. Without that supervisor you still have `ping`, `caps` and `status`. The [protocol and test vector](../../apps/s31-rack/SC01.md) describe the future display client.
+
+Setup replaces the allowlist. Omit it for read-only access. To enable one reviewed script, use `setup --allow-app heartbeat.py`. Check `apps` for `control=true` before sending `start heartbeat.py --confirm heartbeat.py`. Stop and restart use the same confirmation. Recheck state after every write, especially if the connection dropped. Permission follows a filename, so review any replacement script.
+
+Keep the per-board PC key in `~/.s31-rack` private. Protect backups of `/mnt/apps/s31-rack/command.conf` as credentials. If a flash changes either partition, check the hook and storage before restoring the service. Use `deploy.py` with the board address and `status` over SSH to inspect the listener. Run `python3 "$CMD" "$BOARD" disable` before changing rack configuration or uninstalling. This restores plain monitoring, removes the board policy and leaves the PC key alone.
 
 ## OLED status monitor
 

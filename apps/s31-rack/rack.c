@@ -192,7 +192,13 @@ typedef struct {
     int pid;
     U launches,failures,retry,last_code;
 } Worker;
-static Worker workers[2]={{.record="wire"},{.record="udp"}};
+#ifdef S31_COMMAND
+#include "command.h"
+static Worker workers[]={{.record="wire"},{.record="udp"},{.record="command"}};
+#else
+static Worker workers[]={{.record="wire"},{.record="udp"}};
+#endif
+enum { WORKER_COUNT=sizeof workers/sizeof workers[0] };
 
 // The launcher has changed into a root-only directory on /run.
 // Each record contains PID, start count, exit count and last exit/signal code.
@@ -228,12 +234,15 @@ static int supervise(const char *ip,int slot){
     if(sc(prctl,PR_SET_NAME,"s31-rack",0))return 3;
     parent_pid=sc(getpid,0,0,0);
     Worker manager={.record="manager",.pid=parent_pid,.launches=1};
+#ifdef S31_COMMAND
+    if(record(workers+2))return 4;
+#endif
     if(record(workers)||record(workers+1)||record(&manager))return 4;
     for(;;){
         int rc=sc(faccessat,AT_FDCWD,"stop",0);
         if(!rc)break;
         if(rc!=-2)return 5;
-        for(int i=0;i<2;i++){
+        for(int i=0;i<WORKER_COUNT;i++){
             Worker *w=&workers[i];
             if(w->pid && reap(w,0)<0)return 6;
             if(w->pid)continue;
@@ -242,6 +251,9 @@ static int supervise(const char *ip,int slot){
             int pid=call6(__NR_clone,SIGCHLD,0,0,0,0,0);
             if(!pid){
                 sc(close,lock,0,0);
+#ifdef S31_COMMAND
+                if(i==2)return command_service(ip,slot);
+#endif
                 return i?udp(ip,slot):wire();
             }
             if(pid<0){w->retry=3;w->last_code=30;w->failures++;}
@@ -251,7 +263,7 @@ static int supervise(const char *ip,int slot){
         if(wait_seconds(2))return 8;
     }
     // Only signal our own unreaped children. Never signal a PID read from disk.
-    for(int i=0;i<2;i++){
+    for(int i=0;i<WORKER_COUNT;i++){
         Worker *w=&workers[i];
         if(w->pid){
             sc(kill,w->pid,SIGTERM,0);

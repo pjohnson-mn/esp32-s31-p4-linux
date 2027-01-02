@@ -1,6 +1,6 @@
 # NOOB S31 Linux
 
-A running field guide for the Waveshare ESP32-S31-Zero and the GrieferPig Linux port. Last updated **2027-01-01**. This records one lab setup. Results on the other boards are still open.
+A running field guide for the Waveshare ESP32-S31-Zero and the GrieferPig Linux port. Last updated **2027-01-02**. This records one lab setup. Results on the other boards are still open.
 
 **Public edition.** Names, network identifiers and machine-specific paths have been redacted. Replace `YOUR_WINDOWS_USER`, `REDACTED_BACKUP_FOLDER` and `REDACTED_HOME_SSID` locally. Addresses in `192.0.2.0/24` are examples. `S31-Channel-Test` is the disposable network defined by the example sketch. Use [the owner’s manual](OWNERS_MANUAL.md) for normal operation and [the checklist](S31-TODO.md) to track hardware validation.
 
@@ -1587,6 +1587,24 @@ $S3 = Read-Host 'XIAO IPv4'
 Check `node 1` on the XIAO. Both ages should refresh and the node should become HEALTHY under normal load. Close PowerShell and check again. Then follow the [reboot test and removal steps](../../apps/s31-rack/README.md#verify-and-operate). On the first N32R32 the persistent monitor returned to HEALTHY after a Linux reboot without restarting either sender from the PC. The [hardware results](../../apps/s31-rack/README.md#first-hardware-results) show how to distinguish monitor overhead from whole-board CPU usage.
 
 **Unexpected heartbeats on unused inputs.** In the first bench run two unconnected inputs tracked the connected node. With INPUT_PULLDOWN on the monitor, all three unused slots showed zero accepted and zero rejected edges at 799 seconds of uptime. No LED is required to see those counters.
+
+### Try a Wi-Fi command from your PC
+
+Start with a working rack monitor and a trusted LAN. Leave the heartbeat wire alone. Your PC can play the part of the future two-button display. The S31 runs a native service with the existing rack monitor. You can keep the Control Center browser closed.
+
+In the same shell that already connects to this S31 over SSH, run these commands at the checkout root. Setup briefly interrupts monitoring and saves the new build for the next boot. It does not reboot the board.
+
+```powershell
+$Cmd = '.\apps\s31-rack\command.py'
+& $py $Cmd $Board setup
+& $py $Cmd $Board ping
+& $py $Cmd $Board status
+& $py $Cmd $Board apps
+```
+
+**What to look for.** Setup prints the slot number and available commands. Expect `pong`, then uptime and memory. If `cc` is true, `apps` should list Control Center scripts. An empty list is fine. With `cc` false, check `pidof s31cc` on the board. The other three read commands still work. Confirm that the XIAO sees fresh heartbeat and telemetry again.
+
+The first setup is read-only. Keep the key in your home folder private. The messages are authenticated and travel in plain text. Use the [WSL instructions, troubleshooting and optional app permissions](../../apps/s31-rack/README.md#optional-wi-fi-commands) for more. To go back to monitoring alone, use `& $py $Cmd $Board disable`. This command uses SSH.
 
 ### First OLED display
 
