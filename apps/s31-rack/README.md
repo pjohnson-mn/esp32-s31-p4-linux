@@ -2,7 +2,18 @@
 
 On a Waveshare ESP32-S31-Zero N32R32 running RC1 Linux, send two independent signs of life to a XIAO ESP32-S3. One Linux process toggles GPIO6 every second. A second sends a small UDP report about every three seconds. The PC can disconnect after installation. No dashboard, Python runtime on the board, active browser, screen or LEDs are required.
 
-**Validation.** The time-limited prototype reached HEALTHY on a physical S31 and XIAO. The new persistent build and installer have passed RV32 emulation and a simulated RC1 boot. A live persistent install, restart after real power loss, and resource measurements on the board are still pending. Check the storage layout and pinout separately on other boards.
+## First hardware results
+
+On 1 January 2027, slot 1 reached HEALTHY on a Waveshare N32R32 and recovered automatically after a Linux reboot with the XIAO still powered. At the pre-reboot check the receiver counted 495 accepted edges and 165 accepted packets, with zero rejected edges, dropped packets or sequence gaps.
+
+| Linux process | Share of dual-core CPU over 61.74 seconds | Resident memory |
+|---|---:|---:|
+| Watcher | 0.097% | 20 KiB |
+| Heartbeat | 0.081% | 20 KiB |
+| Telemetry | 0.243% | 20 KiB |
+| **Combined** | **0.421%** | **60 KiB** |
+
+The RSS sum can count shared pages more than once. This sample covers the three processes. The XIAO displayed 36% CPU for the entire board. Cold power recovery, exact startup timing and a 24-hour run remain open. Check storage and pin routing separately on other boards.
 
 ## Before installation
 

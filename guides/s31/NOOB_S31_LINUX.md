@@ -1584,7 +1584,7 @@ $S3 = Read-Host 'XIAO IPv4'
 & $py .\apps\s31-rack\deploy.py $Board install --s3 $S3 --slot 1
 ```
 
-Check `node 1` on the XIAO. Both ages should refresh and the node should become HEALTHY under normal load. Close PowerShell and check again. Then follow the [reboot test and removal steps](../../apps/s31-rack/README.md#verify-and-operate). The original bench test reached HEALTHY. The persistent version still needs a real reboot check.
+Check `node 1` on the XIAO. Both ages should refresh and the node should become HEALTHY under normal load. Close PowerShell and check again. Then follow the [reboot test and removal steps](../../apps/s31-rack/README.md#verify-and-operate). On the first N32R32 the persistent monitor returned to HEALTHY after a Linux reboot without restarting either sender from the PC. The [hardware results](../../apps/s31-rack/README.md#first-hardware-results) show how to distinguish monitor overhead from whole-board CPU usage.
 
 **Unexpected heartbeats on unused inputs.** In the first bench run two unconnected inputs tracked the connected node. With INPUT_PULLDOWN on the monitor, all three unused slots showed zero accepted and zero rejected edges at 799 seconds of uptime. No LED is required to see those counters.
 

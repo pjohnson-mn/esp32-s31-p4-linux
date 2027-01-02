@@ -7,8 +7,9 @@ Waveshare ESP32-S31-Zero N32R32 · Linux 6.18 RC1 · 1 January 2027
 - [x] Reach HEALTHY using separate timed GPIO6 and UDP senders on one physical S31.
 - [x] Verify the three unused XIAO inputs show zero edges after switching to INPUT_PULLDOWN. Observed at 799 seconds of controller uptime.
 - [x] Implement persistent workers, crash recovery, v4 boot integration and measurement. Exercise emulation, offline boot ordering, repeat installation and rollback.
-- [ ] Install on the N32R32 and verify HEALTHY with the PC disconnected. Check service status, combined CPU and RSS on the board.
-- [ ] Reboot with the receiver powered. Confirm heartbeat before Wi-Fi, then telemetry, Control Center, Wi-Fi retry and time sync. Test recovery after an AP interruption.
+- [x] Install on the first N32R32 and verify HEALTHY. Record [0.421% combined CPU over 61.74 seconds and 60 KiB summed RSS](../../apps/s31-rack/README.md#first-hardware-results).
+- [x] Confirm automatic recovery after a Linux reboot with the XIAO powered.
+- [ ] Capture heartbeat and Wi-Fi startup order on hardware. Verify recovery after an AP interruption with the PC disconnected.
 - [ ] Verify buffered inputs before independent power cycling. Resolve the solid LED strip and verify pixel order. Display selection remains open.
 - [ ] Confirm each remaining board's storage layout and pin assignment before commissioning it. Run a 24-hour soak.
 

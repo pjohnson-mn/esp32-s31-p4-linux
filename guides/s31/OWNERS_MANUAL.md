@@ -737,7 +737,7 @@ From the repository root, use the following with `$py` and `$Board` set. The fir
 
 For a session-only stop, use `stop`. Use `start` or `restart` to resume. Use `uninstall` to remove monitoring and its startup entry. On the S31, check `cat /run/s31-rack.boot` after boot and `/mnt/apps/s31-rack/s31-rack status` for live process IDs. A fresh physical heartbeat with stale UDP points to the network or sender. Fresh UDP with stale heartbeat points to the wire or heartbeat worker. Verify actual receipt with `node 1` on the XIAO.
 
-The rack config and executables are under `/mnt/apps/s31-rack`. The startup program and userapp setting are under `/persist`. Preserve both partitions across reflashes. Check both workers, the previous Control Center and NTP after the first real reboot. The prototype was tested on hardware and persistent startup was tested with a simulated RC1 filesystem.
+The rack config and executables are under `/mnt/apps/s31-rack`. The startup program and userapp setting are under `/persist`. Preserve both partitions across reflashes. Check both workers, the previous Control Center and NTP after the first real reboot. The first N32R32 passed the reboot test. In a [61.74-second sample](../../apps/s31-rack/README.md#first-hardware-results), the watcher and both workers used 0.421% of dual-core CPU capacity and 60 KiB summed RSS. Shared pages can appear in more than one process.
 
 ## OLED status monitor
 
